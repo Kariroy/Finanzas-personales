@@ -1140,3 +1140,16 @@ input[type="number"]{ -moz-appearance:textfield; appearance:textfield; }
   background:var(--surface-2); color:var(--ink); border:1px solid var(--border);
 }
 .cat-chip.active{ background:var(--accent); color:var(--surface); border-color:var(--accent); font-weight:600; }
+
+/* Fecha en iPhone: Safari la dibuja centrada, más alta y a veces más ancha que la columna */
+input[type="date"]{
+  -webkit-appearance:none; appearance:none;
+  display:block; box-sizing:border-box; max-width:100%; min-width:0;
+  height:42px; line-height:20px; text-align:left;
+}
+input[type="date"]::-webkit-date-and-time-value{ text-align:left; margin:0; }
+.row-2.keep-2 select{ height:42px; }
+/* En iPhone, letra de 16px en los campos para que no haga zoom al tocarlos */
+@supports (-webkit-touch-callout:none){
+  .row-2.keep-2 input, .row-2.keep-2 select{ font-size:16px; }
+}
