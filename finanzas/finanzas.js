@@ -1366,7 +1366,7 @@
     });
   });
   $("loginGoogle").addEventListener("click", function(){
-    sb.auth.signInWithOAuth({provider:"google", options:{redirectTo: location.origin + location.pathname}});
+    sb.auth.signInWithOAuth({provider:"google", options:{redirectTo: location.origin + location.pathname, queryParams:{prompt:"select_account"}}});
   });
 
   if(!REMOTE){

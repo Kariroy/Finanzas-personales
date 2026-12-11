@@ -684,7 +684,7 @@ $("signUpBtn").addEventListener("click", function(){
 });
 $("googleBtn").addEventListener("click", function(){
   authMsg("Abriendo Google…", true);
-  sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } })
+  sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: "select_account" } } })
     .then(function(r){ if(r.error) authMsg("No se pudo abrir Google. Probá de nuevo."); });
 });
 $("signOut").addEventListener("click", function(){

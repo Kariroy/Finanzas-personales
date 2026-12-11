@@ -2697,7 +2697,7 @@
     setAuthMsg("Abriendo Google…", true);
     sb.auth.signInWithOAuth({
       provider: "google",
-      options: {redirectTo: location.origin + location.pathname}
+      options: {redirectTo: location.origin + location.pathname, queryParams: {prompt: "select_account"}}
     }).then(function(r){
       if(r.error) setAuthMsg("No se pudo abrir Google. Probá de nuevo.");
     });
