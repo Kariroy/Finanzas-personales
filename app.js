@@ -2835,6 +2835,29 @@
   document.querySelectorAll(".es-btn").forEach(function(b){
     b.addEventListener("click", function(){ setEntryMode(b.getAttribute("data-mode")); });
   });
+  // Deslizar el dedo a los costados en "Nuevo gasto" pasa a Ingreso / Deudas (en el orden de las pestañas).
+  (function(){
+    var panel = document.getElementById("panel-nuevo");
+    var x0 = null, y0 = 0, t0 = 0;
+    panel.addEventListener("touchstart", function(ev){
+      if(ev.touches.length !== 1){ x0 = null; return; }
+      x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY; t0 = Date.now();
+    }, {passive:true});
+    panel.addEventListener("touchend", function(ev){
+      if(x0 === null) return;
+      var t = ev.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      x0 = null;
+      if(Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - t0 > 800) return;
+      var modes = Array.prototype.filter.call(document.querySelectorAll(".es-btn"), function(b){ return !b.hidden; })
+        .map(function(b){ return b.getAttribute("data-mode"); });
+      var i = modes.indexOf(entryMode) + (dx < 0 ? 1 : -1);
+      if(i < 0 || i >= modes.length) return;
+      setEntryMode(modes[i]);
+      panel.classList.remove("swipe-left", "swipe-right");
+      void panel.offsetWidth;
+      panel.classList.add(dx < 0 ? "swipe-left" : "swipe-right");
+    }, {passive:true});
+  })();
   // Poner el cursor en Cantidad para escribir directo.
   function focusAmount(){
     if(currentTab !== "nuevo" || screenStack.length || !authScreen.hidden) return;

@@ -1153,3 +1153,9 @@ input[type="date"]::-webkit-date-and-time-value{ text-align:left; margin:0; }
 @supports (-webkit-touch-callout:none){
   .row-2.keep-2 input, .row-2.keep-2 select{ font-size:16px; }
 }
+
+/* Animación corta al deslizar entre Nuevo gasto / Ingreso / Deudas */
+@keyframes swipeInL{ from{ transform:translateX(24px); opacity:.4; } to{ transform:none; opacity:1; } }
+@keyframes swipeInR{ from{ transform:translateX(-24px); opacity:.4; } to{ transform:none; opacity:1; } }
+#panel-nuevo.swipe-left{ animation:swipeInL .18s ease-out; }
+#panel-nuevo.swipe-right{ animation:swipeInR .18s ease-out; }
