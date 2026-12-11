@@ -467,7 +467,7 @@
   function updatePayRow(){
     var row = document.getElementById("finPayRow");
     if(!row) return;
-    row.hidden = !(finOn() && finAccounts().length && iPayThisExpense());
+    row.hidden = true; // «Pagado con» sacado del formulario de gasto
     var acc = finAccountById(payAccount.value);
     document.getElementById("payInstField").hidden = !(acc && acc.kind === "tarjeta");
     if(!acc || acc.kind !== "tarjeta") payInst.value = "1";
