@@ -636,6 +636,20 @@
 
   // ---------------- form: populate selects ----------------
   var categoriaSel = document.getElementById("categoria");
+  // Categorías como botones: el <select> queda oculto y guarda el valor elegido.
+  var catChips = document.getElementById("catChips");
+  function renderCatChips(){
+    catChips.innerHTML = Array.prototype.map.call(categoriaSel.options, function(o){
+      var on = o.value === categoriaSel.value;
+      return '<button type="button" class="cat-chip'+(on ? ' active' : '')+'" role="radio" aria-checked="'+on+'" data-id="'+esc(o.value)+'">'+esc(o.textContent)+'</button>';
+    }).join("");
+  }
+  catChips.addEventListener("click", function(ev){
+    var b = ev.target.closest(".cat-chip");
+    if(!b) return;
+    categoriaSel.value = b.getAttribute("data-id");
+    renderCatChips();
+  });
   var descripcionInput = document.getElementById("descripcion");
   var withSelect = document.getElementById("withSelect");
   var paidBySel = document.getElementById("paidBy");
@@ -659,6 +673,7 @@
 
   function populateFormSelects(){
     fillSelect(categoriaSel, state.categories, function(c){return c.id;}, function(c){return c.name;});
+    renderCatChips();
     var opts = [{id:"individual", name:"Personal"}].concat(
       state.groups.map(function(g){ return {id:g.id, name:g.name}; })
     );
@@ -950,6 +965,7 @@
     cantidadInput.value = e.amount;
     descripcionInput.value = e.description || "";
     categoriaSel.value = e.categoryId;
+    renderCatChips();
     if(e.scope === "personal"){
       withSelect.value = "individual";
       onWithChange();
@@ -2722,7 +2738,7 @@
       var prevWith = withSelect.value, prevSplit = currentSplit, prevCat = categoriaSel.value;
       populateFormSelects();
       applyFinUI();
-      if(prevCat) categoriaSel.value = prevCat;
+      if(prevCat){ categoriaSel.value = prevCat; renderCatChips(); }
       if(prevWith !== "individual" && groupById(prevWith)){
         withSelect.value = prevWith;
         onWithChange();

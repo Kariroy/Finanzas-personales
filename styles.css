@@ -1125,9 +1125,18 @@ input[type="number"]{ -moz-appearance:textfield; appearance:textfield; }
   -webkit-user-select:none; user-select:none;
 }
 .today-toggle > summary::-webkit-details-marker{ display:none; }
-.today-toggle > summary::after{ content:" ›"; display:inline-block; transition:transform .15s; }
+.today-toggle > summary::after{ content:"›"; margin-left:5px; display:inline-block; transition:transform .15s; }
 .today-toggle[open] > summary::after{ transform:rotate(90deg); }
 .today-toggle[open] > summary{ margin-bottom:8px; }
 
 /* Descripción a todo el ancho y un poco más grande */
 .desc-field input{ font-size:1.05rem; padding-top:12px; padding-bottom:12px; }
+
+/* Categorías como botones */
+.cat-chips{ display:flex; flex-wrap:wrap; gap:8px; }
+.cat-chip{
+  font:inherit; font-size:0.88rem; cursor:pointer;
+  padding:8px 14px; border-radius:999px;
+  background:var(--surface-2); color:var(--ink); border:1px solid var(--border);
+}
+.cat-chip.active{ background:var(--accent); color:var(--surface); border-color:var(--accent); font-weight:600; }
