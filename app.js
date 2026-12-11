@@ -2783,7 +2783,7 @@
       return;
     }
     authScreen.hidden = true;
-    document.getElementById("modeNote").textContent = "Sincronizado con la nube · " + s.user.email;
+    document.getElementById("modeNote").style.display = "none"; // con sesión no hace falta el aviso
     refresh().then(joinFromLinkIfPending).then(focusAmount);
     startRealtime();
   }
@@ -2797,6 +2797,7 @@
       ? '<div class="empty-state">Todavía no cargaste nada hoy.</div>'
       : items.map(function(e){ return expenseLedgerRowHTML(e); }).join("");
     attachRowClickHandlers(el);
+    document.getElementById("todayCount").textContent = items.length ? "(" + items.length + ")" : "";
   }
   // ---------------- pestaña "Nuevo gasto": gasto (principal) o deuda (secundaria) ----------------
   var entryMode = "gasto";

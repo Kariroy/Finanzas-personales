@@ -1116,3 +1116,18 @@ input[type="number"]{ -moz-appearance:textfield; appearance:textfield; }
 .fin-toggle input{ width:18px; height:18px; margin-top:2px; accent-color:var(--accent); flex-shrink:0; }
 #finBox a{ color:var(--accent); font-weight:600; }
 .amount-row{ grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) !important; align-items:end; }
+
+/* «Cargados hoy»: plegado por defecto, se abre a propósito */
+.today-toggle{ margin-top:18px; }
+.today-toggle > summary{
+  list-style:none; cursor:pointer; text-align:center;
+  font-size:0.82rem; color:var(--ink-soft); padding:8px 0;
+  -webkit-user-select:none; user-select:none;
+}
+.today-toggle > summary::-webkit-details-marker{ display:none; }
+.today-toggle > summary::after{ content:" ›"; display:inline-block; transition:transform .15s; }
+.today-toggle[open] > summary::after{ transform:rotate(90deg); }
+.today-toggle[open] > summary{ margin-bottom:8px; }
+
+/* Descripción a todo el ancho y un poco más grande */
+.desc-field input{ font-size:1.05rem; padding-top:12px; padding-bottom:12px; }

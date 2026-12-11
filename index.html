@@ -76,8 +76,10 @@
         </div>
       </div>
       <div id="todaySection">
-        <h2 class="section-title">Cargados hoy</h2>
-        <div class="card"><div id="todayList"></div></div>
+        <details class="today-toggle">
+          <summary>Ver cargados hoy <span id="todayCount"></span></summary>
+          <div class="card"><div id="todayList"></div></div>
+        </details>
       </div>
     </section>
 
@@ -312,26 +314,20 @@
         <div class="form-grid" id="expenseForm">
           <div class="row-2 keep-2">
             <div class="field">
+              <label for="fecha">Fecha</label>
+              <input type="date" id="fecha">
+            </div>
+            <div class="field">
               <label for="withSelect">Grupo</label>
               <select id="withSelect">
                 <option value="individual">Personal</option>
               </select>
             </div>
-            <div class="field">
-              <label for="fecha">Fecha</label>
-              <input type="date" id="fecha">
-            </div>
           </div>
 
-          <div class="row-2 keep-2">
-            <div class="field">
-              <label for="descripcion">Descripción</label>
-              <input type="text" id="descripcion" placeholder="ej: Pan, Nafta" maxlength="200">
-            </div>
-            <div class="field">
-              <label for="categoria">Categoría</label>
-              <select id="categoria"></select>
-            </div>
+          <div class="field">
+            <label for="categoria">Categoría</label>
+            <select id="categoria"></select>
           </div>
 
           <div class="row-2 keep-2" id="finPayRow" hidden>
@@ -353,6 +349,10 @@
           <div class="field amount-field">
             <label for="cantidad">Cantidad</label>
             <input type="number" id="cantidad" placeholder="$ 0" step="0.01" min="0" inputmode="decimal" enterkeyhint="done">
+          </div>
+          <div class="field desc-field">
+            <label for="descripcion">Descripción</label>
+            <input type="text" id="descripcion" placeholder="ej: Pan, Nafta" maxlength="200">
           </div>
 
           <label class="fin-toggle" id="expIgnoredRow" hidden><input type="checkbox" id="expIgnored"> <span>Solo registro: no sumar en el Resumen</span></label>
