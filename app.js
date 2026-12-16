@@ -226,7 +226,8 @@
             categoryId: r.category_id,
             scope: shared ? "compartido" : "personal",
             paidBy: shared ? toLocalMember(r.paid_by) : "me",
-            ignored: !!r.ignored
+            ignored: !!r.ignored,
+            authorName: r.user_id && r.user_id !== user.id ? (userNames[r.user_id] || "Otro") : null
           };
           if(shared){
             e.groupId = r.group_id;
@@ -1421,8 +1422,10 @@
   var tables = {};
   var PAGO_CAT = "__pago";
   var MONTHS_ABBR = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
-  function tableState(tid){ return tables[tid] || (tables[tid] = {months:null, cats:null, sort:null}); }
-  function resetTable(tid){ tables[tid] = {months:null, cats:null, sort:null}; }
+  // Filtros extra (encima de la tabla): quién pagó, quién lo anotó y en qué grupo.
+  var EXTRA_FILTERS = [{col:"payer", key:"payers", label:"Pagó"}, {col:"author", key:"authors", label:"Anotó"}, {col:"group", key:"groups", label:"Grupo"}];
+  function tableState(tid){ return tables[tid] || (tables[tid] = {months:null, cats:null, sort:null, payers:null, authors:null, groups:null}); }
+  function resetTable(tid){ tables[tid] = {months:null, cats:null, sort:null, payers:null, authors:null, groups:null}; }
   function catLabel(catId){ return catId === PAGO_CAT ? "Pago" : categoryName(catId); }
   function catColor(catId){ return catId === PAGO_CAT ? "var(--warn)" : categoryColorVar(catId); }
   function dayLabel(d){ var p = d.split("-").map(Number); return p[2] + " " + MONTHS_ABBR[p[1]-1]; }
@@ -1443,7 +1446,8 @@
     }
     var shown = rows.filter(function(r){
       return (!st.months || st.months.indexOf(r.date.slice(0,7)) !== -1) &&
-             (!st.cats || st.cats.indexOf(r.catId) !== -1);
+             (!st.cats || st.cats.indexOf(r.catId) !== -1) &&
+             EXTRA_FILTERS.every(function(f){ return !st[f.key] || st[f.key].indexOf(r[f.col]) !== -1; });
     });
     shown.sort(function(a, b){
       if(st.sort === "desc") return b.amount - a.amount;
@@ -1452,7 +1456,17 @@
     });
     var gastos = shown.filter(function(r){ return !r.isPago; });
     var total = gastos.reduce(function(sum, r){ return sum + r.amount; }, 0);
-    var filtered = !!(st.months || st.cats);
+    var filtered = !!(st.months || st.cats || st.payers || st.authors || st.groups);
+    // Solo los filtros que tienen más de una opción en esta tabla.
+    var chips = EXTRA_FILTERS.filter(function(f){
+      var vals = {};
+      rows.forEach(function(r){ if(r[f.col]) vals[r[f.col]] = true; });
+      return Object.keys(vals).length > 1;
+    }).map(function(f){
+      var on = !!st[f.key];
+      return '<button type="button" class="th-btn chip-filter'+(on ? " active" : "")+'" data-col="'+f.col+'">'+f.label +
+        (on ? ': ' + esc(st[f.key].join(", ")) : '') + '<span class="th-caret" aria-hidden="true">'+(on ? "●" : "▾")+'</span></button>';
+    }).join("");
 
     function th(col, label, active, cls){
       return '<th class="'+(cls || "")+'"><button type="button" class="th-btn'+(active ? " active" : "")+'" data-col="'+col+'" aria-haspopup="dialog">' +
@@ -1467,7 +1481,7 @@
           (r.status ? '<div class="c-status '+(r.cls || "")+'">'+esc(r.status)+'</div>' : '') + '</td>' +
       '</tr>';
     }).join("");
-    el.innerHTML =
+    el.innerHTML = (chips ? '<div class="mov-filters">' + chips + '</div>' : '') +
       '<table class="mov-table"><thead><tr>' +
         th("fecha", "Fecha", !!st.months) + th("cat", "Categoría", !!st.cats) + th("total", "Total", !!st.sort, "num") +
       '</tr></thead><tbody>' +
@@ -1501,6 +1515,11 @@
       rows.forEach(function(r){ yms[r.date.slice(0,7)] = true; });
       items = Object.keys(yms).sort().reverse().map(function(ym){ return {value:ym, label:monthLabel(ym)}; });
       selected = st.months;
+    } else if(col !== "cat" && col !== "total"){
+      var f = EXTRA_FILTERS.filter(function(x){ return x.col === col; })[0], vals = {};
+      rows.forEach(function(r){ if(r[col]) vals[r[col]] = true; });
+      items = Object.keys(vals).sort().map(function(v){ return {value:v, label:v}; });
+      selected = st[f.key];
     } else if(col === "cat"){
       var cats = {};
       rows.forEach(function(r){ cats[r.catId] = true; });
@@ -1568,7 +1587,8 @@
     } else {
       var chosen = fpCtx.items.filter(function(it){ return fpCtx.checked[it.value]; }).map(function(it){ return it.value; });
       var value = chosen.length === fpCtx.items.length ? null : chosen;
-      if(fpCtx.col === "fecha") st.months = value; else st.cats = value;
+      var xf = EXTRA_FILTERS.filter(function(x){ return x.col === fpCtx.col; })[0];
+      if(fpCtx.col === "fecha") st.months = value; else if(xf) st[xf.key] = value; else st.cats = value;
     }
     var rerender = fpCtx.rerender;
     closeFilterPop();
@@ -1720,9 +1740,11 @@
         status = "le debés"; cls = "negative";
       }
       return {id:e.id, date:e.date, catId:e.categoryId, title:e.description || "", extra:extra,
-        amount:e.amount, status:status, cls:cls};
+        amount:e.amount, status:status, cls:cls,
+        payer: e.paidBy === "me" ? "Vos" : (e.fromDebt ? e.paidByName : memberName(e.paidBy)), author: e.authorName || "Vos"};
     }).concat(allSettlements.map(function(st){
       return {id:null, date:st.date, catId:PAGO_CAT, isPago:true, amount:st.amount, title:"Pago",
+        payer: st.from === "me" ? "Vos" : memberName(st.from),
         extra:(st.from === "me" ? "Vos" : memberName(st.from)) + " → " + (st.to === "me" ? "vos" : memberName(st.to)), status:"pago"};
     }));
     renderMovTable(document.getElementById("groupMovements"), "group", rows, renderGroupScreen);
@@ -2440,7 +2462,10 @@
       } else if(e.fromDebt){
         extra = "pagó " + e.paidByName;
       }
-      return {id:e.id, date:e.date, catId:e.categoryId, title:e.description || "", extra:extra, amount:x.amount};
+      var g2 = e.scope === "compartido" ? groupById(e.groupId) : null;
+      return {id:e.id, date:e.date, catId:e.categoryId, title:e.description || "", extra:extra, amount:x.amount,
+        payer: e.paidBy === "me" ? "Vos" : (e.fromDebt ? e.paidByName : memberName(e.paidBy)),
+        author: e.authorName || "Vos", group: g2 ? g2.name : "Personal"};
     });
     renderMovTable(document.getElementById("myMovements"), "mine", rows, renderMyOverview);
 

@@ -1159,3 +1159,8 @@ input[type="date"]::-webkit-date-and-time-value{ text-align:left; margin:0; }
 @keyframes swipeInR{ from{ transform:translateX(-24px); opacity:.4; } to{ transform:none; opacity:1; } }
 #panel-nuevo.swipe-left{ animation:swipeInL .18s ease-out; }
 #panel-nuevo.swipe-right{ animation:swipeInR .18s ease-out; }
+
+/* filtros extra encima de las tablas de movimientos */
+.mov-filters{ display:flex; gap:6px; flex-wrap:wrap; padding:10px 12px 0; }
+.chip-filter{ border:1px solid var(--border) !important; border-radius:999px; padding:4px 10px !important; background:var(--surface); }
+.chip-filter.active{ border-color:var(--accent) !important; }
