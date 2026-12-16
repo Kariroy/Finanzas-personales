@@ -34,7 +34,7 @@
       <div class="entry-switch" role="tablist">
         <button type="button" class="es-btn active" data-mode="gasto" role="tab" aria-selected="true">Nuevo gasto</button>
         <button type="button" class="es-btn" data-mode="ingreso" role="tab" aria-selected="false" hidden>Ingreso</button>
-        <button type="button" class="es-btn" data-mode="deuda" role="tab" aria-selected="false">Deudas</button>
+        <button type="button" class="es-btn" data-mode="deuda" role="tab" aria-selected="false" hidden>Deudas</button>
       </div>
       <div id="newExpenseSlot"></div>
       <div id="newDebtSlot" hidden></div>
@@ -42,7 +42,7 @@
         <div class="card">
           <div class="form-grid">
             <div class="row-2 keep-2">
-              <div class="field">
+              <div class="field" hidden>
                 <label for="incAccount">Entra en</label>
                 <select id="incAccount"></select>
               </div>
@@ -127,7 +127,7 @@
     <div class="inner">
       <button class="tab-btn active" data-tab="nuevo"><span class="icon">＋</span>Nuevo gasto</button>
       <button class="tab-btn" data-tab="grupos"><span class="icon">⇄</span>Grupos</button>
-      <button class="tab-btn" data-tab="deudas"><span class="icon">☺</span>Amigos</button>
+      <button class="tab-btn" data-tab="deudas" hidden><span class="icon">☺</span>Amigos</button>
       <button class="tab-btn" data-tab="individual"><span class="icon">◐</span>Resumen</button>
     </div>
   </nav>

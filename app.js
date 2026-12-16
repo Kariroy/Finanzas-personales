@@ -536,7 +536,7 @@
   // ---- ingreso ----
   var incAmount = document.getElementById("incAmount");
   function syncIncomeCurrency(){
-    var acc = finAccountById(document.getElementById("incAccount").value);
+    var acc = null; // "Entra en" está oculto: la moneda se elige a mano
     var cur = document.getElementById("incCurrency");
     if(acc && acc.currency !== "AMBAS") cur.value = acc.currency;
     cur.disabled = !!(acc && acc.currency !== "AMBAS");
@@ -551,8 +551,7 @@
   document.getElementById("incSaveBtn").addEventListener("click", function(){
     var amount = parseFloat(incAmount.value);
     if(!amount || amount <= 0){ showToast("Poné una cantidad válida"); return; }
-    var accId = document.getElementById("incAccount").value;
-    if(!finAccountById(accId)){ showToast("Primero creá una cuenta en Finanzas"); return; }
+    var accId = null; // sin "Entra en": la cuenta se asigna, si se quiere, en Finanzas
     var m = {
       id: uid(), kind:"ingreso", date: document.getElementById("incDate").value || todayStr(), amount: amount,
       currency: document.getElementById("incCurrency").value, accountId: accId,
@@ -2335,8 +2334,7 @@
   var DEBT_OPTION = "__deuda";
   function openPickGroup(){
     var items = [{id:PERSONAL, name:"Personal", sub:"Solo tus gastos"}].concat(
-      state.groups.map(function(g){ return {id:g.id, name:g.name, sub:membersText(g)}; }),
-      [{id:DEBT_OPTION, name:"Deuda", sub:"Alguien pagó algo tuyo, o vos de otro, o un préstamo"}]
+      state.groups.map(function(g){ return {id:g.id, name:g.name, sub:membersText(g)}; })
     );
     var list = document.getElementById("pickGroupList");
     list.innerHTML = items.map(function(it){
