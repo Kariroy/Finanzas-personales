@@ -142,7 +142,8 @@
       sb.from("debts").select("*").order("date", {ascending:false}).order("created_at", {ascending:false}),
       sb.from("fin_settings").select("*").maybeSingle(),
       sb.from("fin_accounts").select("id,name,kind,currency,archived,sort").order("sort").order("created_at"),
-      sb.from("fin_links").select("ref_kind,ref_id,account_id,installments").eq("ref_kind", "expense")
+      sb.from("fin_links").select("ref_kind,ref_id,account_id,installments").eq("ref_kind", "expense"),
+      sb.from("fin_movements").select("id,kind,date,amount,currency,category,description").eq("kind", "ingreso")
     ]).then(function(res){
       // Si mientras tanto se guardó (o se está guardando) algo, estos datos pueden ser viejos.
       if(gen !== writeGen || pendingWrites > 0){ var stale = new Error("stale"); stale.stale = true; throw stale; }
@@ -154,7 +155,9 @@
         fin = {
           accounts: res[6].data,
           links: res[7].data.reduce(function(m, r){ m["expense:" + r.ref_id] = {accountId:r.account_id, installments:r.installments}; return m; }, {}),
-          movements: [],
+          movements: res[8].error ? [] : res[8].data.map(function(r){
+            return {id:r.id, kind:r.kind, date:r.date, amount:Number(r.amount), currency:r.currency, category:r.category, description:r.description || ""};
+          }),
           settings: fs ? {enabled:fs.enabled, usdRate:Number(fs.usd_rate), incomeCategories:fs.income_categories || INCOME_CATS}
                        : {enabled:false, usdRate:40, incomeCategories:INCOME_CATS}
         };
@@ -558,6 +561,7 @@
       category: document.getElementById("incCategory").value, description: document.getElementById("incDesc").value.trim(), installments:1
     };
     if(REMOTE){
+      fin.movements.unshift(m);
       persist(function(){
         return sb.from("fin_movements").insert({id:m.id, kind:m.kind, date:m.date, amount:m.amount, currency:m.currency,
           account_id:m.accountId, category:m.category, description:m.description});
@@ -1460,11 +1464,23 @@
   var PAGO_CAT = "__pago";
   var MONTHS_ABBR = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
   // Filtros extra (encima de la tabla): quién pagó, quién lo anotó y en qué grupo.
-  var EXTRA_FILTERS = [{col:"payer", key:"payers", label:"Pagó"}, {col:"author", key:"authors", label:"Anotó"}, {col:"group", key:"groups", label:"Grupo"}];
-  function tableState(tid){ return tables[tid] || (tables[tid] = {months:null, cats:null, sort:null, payers:null, authors:null, groups:null}); }
-  function resetTable(tid){ tables[tid] = {months:null, cats:null, sort:null, payers:null, authors:null, groups:null}; }
-  function catLabel(catId){ return catId === PAGO_CAT ? "Pago" : categoryName(catId); }
-  function catColor(catId){ return catId === PAGO_CAT ? "var(--warn)" : categoryColorVar(catId); }
+  var EXTRA_FILTERS = [{col:"type", key:"types", label:"Tipo"}, {col:"payer", key:"payers", label:"Pagó"}, {col:"author", key:"authors", label:"Anotó"}, {col:"group", key:"groups", label:"Grupo"}];
+  function tableState(tid){ return tables[tid] || (tables[tid] = {months:null, cats:null, sort:null, payers:null, authors:null, groups:null, types:null}); }
+  function resetTable(tid){ tables[tid] = {months:null, cats:null, sort:null, payers:null, authors:null, groups:null, types:null}; }
+  // Ingresos (Personal, con finanzas activada): filas aparte, en azul, que no suman a los gastos.
+  var INCOME_CAT = "__ingreso";
+  function incomeRows(){
+    if(!finOn()) return [];
+    var rate = Number(fin.settings.usdRate) || 1;
+    return (fin.movements || []).filter(function(m){ return m.kind === "ingreso"; }).map(function(m){
+      var usd = m.currency === "USD";
+      return {id:null, date:m.date, catId:INCOME_CAT, isIncome:true, type:"Ingreso",
+        title: m.description || m.category || "Ingreso", extra: (m.category || "") + (usd ? " · US$ " + m.amount : ""),
+        amount: usd ? m.amount * rate : m.amount, status:"ingreso", cls:"income"};
+    });
+  }
+  function catLabel(catId){ return catId === PAGO_CAT ? "Pago" : catId === INCOME_CAT ? "Ingreso" : categoryName(catId); }
+  function catColor(catId){ return catId === PAGO_CAT ? "var(--warn)" : catId === INCOME_CAT ? "var(--income)" : categoryColorVar(catId); }
   function dayLabel(d){ var p = d.split("-").map(Number); return p[2] + " " + MONTHS_ABBR[p[1]-1]; }
 
   // rows: [{id, date, catId, title, extra, amount, status, cls, isPago}]
@@ -1494,9 +1510,11 @@
       if(st.sort === "asc") return a.amount - b.amount;
       return b.date.localeCompare(a.date);
     });
-    var gastos = shown.filter(function(r){ return !r.isPago; });
+    var gastos = shown.filter(function(r){ return !r.isPago && !r.isIncome; });
+    var ingresos = shown.filter(function(r){ return r.isIncome; });
+    var totalIn = ingresos.reduce(function(sum, r){ return sum + r.amount; }, 0);
     var total = gastos.reduce(function(sum, r){ return sum + r.amount; }, 0);
-    var filtered = !!(st.months || st.cats || st.payers || st.authors || st.groups);
+    var filtered = !!(st.months || st.cats || st.payers || st.authors || st.groups || st.types);
     // Solo los filtros que tienen más de una opción en esta tabla.
     var chips = EXTRA_FILTERS.filter(function(f){
       var vals = {};
@@ -1518,7 +1536,7 @@
         '<td class="c-cat"><div class="c-cat-name"><span class="c-dot" style="background:'+catColor(r.catId)+'"></span>'+esc(r.title || catLabel(r.catId))+'</div>' +
           (subLine(r) ? '<div class="c-desc">'+esc(subLine(r))+'</div>' : '') + '</td>' +
         (opts.paid ? '<td class="num"><div class="c-amt'+(r.paid ? '' : ' muted')+'">'+(r.paid ? money(r.paid) : '—')+'</div></td>' : '') +
-        '<td class="num"><div class="c-amt">'+money(r.amount)+'</div>' +
+        '<td class="num"><div class="c-amt'+(r.isIncome ? ' income' : '')+'">'+(r.isIncome ? '+' : '')+money(r.amount)+'</div>' +
           (r.status ? '<div class="c-status '+(r.cls || "")+'">'+esc(r.status)+'</div>' : '') + '</td>' +
       '</tr>';
     }).join("");
@@ -1530,17 +1548,20 @@
       (body || '<tr><td colspan="'+(opts.paid ? 4 : 3)+'" class="empty-state">Nada coincide con el filtro.</td></tr>') +
       '</tbody><tfoot>' + (function(){
         var count = gastos.length+' gasto'+(gastos.length === 1 ? "" : "s") +
+          (ingresos.length ? ' · ' + ingresos.length + ' ingreso' + (ingresos.length === 1 ? "" : "s") : '') +
           (filtered ? ' · <button type="button" class="link-btn" data-clear>Quitar filtros</button>' : '');
         var totalCell = '<td class="num"><div class="c-amt">'+money(total)+'</div><div class="c-status">total</div></td>';
         if(opts.paid){
           var paid = gastos.reduce(function(sum, r){ return sum + (r.paid || 0); }, 0);
           return '<tr><td colspan="2">'+count+'</td><td class="num"><div class="c-amt">'+money(paid)+'</div></td><td class="num"><div class="c-amt">'+money(total)+'</div></td></tr>';
         }
-        var extra = opts.split > 1 ? {v: total / opts.split, label: opts.split === 2 ? "la mitad" : "c/u"} : null;
+        var extra = opts.split > 1 ? {v: total / opts.split, label: opts.split === 2 ? "la mitad" : "c/u"}
+          : ingresos.length ? {v: totalIn, label: "ingresos", cls: " income"} : null;
+        if(ingresos.length && !(opts.split > 1)) totalCell = totalCell.replace(">total<", ">egresos<");
         // Con un monto extra (mitad o pagaste), va en una segunda fila para no achicar las columnas.
         if(!extra) return '<tr><td colspan="2">'+count+'</td>'+totalCell+'</tr>';
         return '<tr><td colspan="3">'+count+'</td></tr>' +
-          '<tr class="foot-amounts"><td colspan="2" class="num"><div class="c-amt">'+money(extra.v)+'</div><div class="c-status">'+extra.label+'</div></td>'+totalCell+'</tr>';
+          '<tr class="foot-amounts"><td colspan="2" class="num"><div class="c-amt'+(extra.cls || '')+'">'+money(extra.v)+'</div><div class="c-status">'+extra.label+'</div></td>'+totalCell+'</tr>';
       })() + '</tfoot></table>';
 
     el.querySelectorAll(".th-btn").forEach(function(btn){
@@ -1578,6 +1599,7 @@
       rows.forEach(function(r){ cats[r.catId] = true; });
       items = state.categories.filter(function(c){ return cats[c.id]; }).map(function(c){ return {value:c.id, label:c.name}; });
       if(cats[PAGO_CAT]) items.push({value:PAGO_CAT, label:"Pago"});
+      if(cats[INCOME_CAT]) items.push({value:INCOME_CAT, label:"Ingreso"});
       selected = st.cats;
     }
     fpCtx = {tid:tid, col:col, rerender:rerender, items:items,
@@ -1677,8 +1699,10 @@
 
     var W = 340, H = 210, padL = 40, padR = 8, padT = 22, padB = 26;
     var plotW = W - padL - padR, plotH = H - padT - padB;
+    // Con ingresos (Personal): dos barras por mes, egreso (rojo) e ingreso (azul).
+    var dual = months.some(function(m){ return (data[m] || {}).income > 0; });
     var maxV = 0;
-    months.forEach(function(m){ maxV = Math.max(maxV, (data[m] || {}).total || 0); });
+    months.forEach(function(m){ maxV = Math.max(maxV, (data[m] || {}).total || 0, dual ? (data[m] || {}).income || 0 : 0); });
     var top = niceMax(maxV);
     var step = plotW / months.length;
     var gap = Math.min(10, step * 0.28);
@@ -1692,19 +1716,26 @@
         '<text x="'+(padL - 6)+'" y="'+(gy + 3.5)+'" class="mc-axis" text-anchor="end">'+moneyShort(gv)+'</text>';
     }
     var maxYm = months.reduce(function(b, m){ return ((data[m] || {}).total || 0) > ((data[b] || {}).total || 0) ? m : b; }, months[0]);
+    function barPath(x, w, v){
+      var by = y(v), h = padT + plotH - by, r = Math.min(4, w / 2, h);
+      return h <= 0 ? "" :
+        'M'+x+' '+(padT + plotH)+' V'+(by + r)+' Q'+x+' '+by+' '+(x + r)+' '+by+' H'+(x + w - r)+' Q'+(x + w)+' '+by+' '+(x + w)+' '+(by + r)+' V'+(padT + plotH)+' Z';
+    }
     var bars = months.map(function(m, i){
-      var v = (data[m] || {}).total || 0;
+      var v = (data[m] || {}).total || 0, vin = dual ? (data[m] || {}).income || 0 : 0;
       var x = padL + i * step + gap / 2;
-      var by = y(v), h = padT + plotH - by;
-      var r = Math.min(4, bw / 2, h);
-      var path = h <= 0 ? "" :
-        'M'+x+' '+(padT + plotH)+' V'+(by + r)+' Q'+x+' '+by+' '+(x + r)+' '+by+' H'+(x + bw - r)+' Q'+(x + bw)+' '+by+' '+(x + bw)+' '+(by + r)+' V'+(padT + plotH)+' Z';
+      var by = y(v);
+      var half = (bw - 2) / 2;
+      var path = dual ? barPath(x, half, v) : barPath(x, bw, v);
+      var pathIn = dual ? barPath(x + half + 2, half, vin) : "";
       var p = m.split("-").map(Number);
       var lbl = MONTHS_ABBR[p[1]-1] + (p[1] === 1 || i === 0 ? " " + String(p[0]).slice(2) : "");
-      var showVal = v > 0 && (m === maxYm || m === currentYM());
-      return '<g class="mc-bar'+(v > 0 ? "" : " empty")+'" data-ym="'+m+'" tabindex="'+(v > 0 ? 0 : -1)+'" role="button" aria-label="'+esc(monthLabel(m) + ": " + money(v))+'">' +
+      var showVal = !dual && v > 0 && (m === maxYm || m === currentYM());
+      var any = v > 0 || vin > 0;
+      return '<g class="mc-bar'+(any ? "" : " empty")+'" data-ym="'+m+'" tabindex="'+(any ? 0 : -1)+'" role="button" aria-label="'+esc(monthLabel(m) + ": " + (dual ? "egresos " + money(v) + ", ingresos " + money(vin) : money(v)))+'">' +
         '<rect class="mc-hit" x="'+(padL + i * step)+'" y="'+padT+'" width="'+step+'" height="'+(plotH + padB)+'"/>' +
-        (path ? '<path d="'+path+'" class="mc-fill"/>' : '') +
+        (path ? '<path d="'+path+'" class="mc-fill'+(dual ? " out" : "")+'"/>' : '') +
+        (pathIn ? '<path d="'+pathIn+'" class="mc-fill in"/>' : '') +
         (showVal ? '<text x="'+(x + bw / 2)+'" y="'+(by - 6)+'" class="mc-val" text-anchor="middle">'+moneyShort(v)+'</text>' : '') +
         '<text x="'+(x + bw / 2)+'" y="'+(H - 8)+'" class="mc-axis" text-anchor="middle">'+lbl+'</text>' +
       '</g>';
@@ -1712,14 +1743,17 @@
     el.innerHTML =
       '<div class="mc-wrap"><svg viewBox="0 0 '+W+' '+H+'" class="month-chart" role="img" aria-label="Total gastado por mes">' +
         grid + bars + '</svg><div class="mc-tip" hidden></div></div>' +
+      (dual ? '<div class="mc-legend"><span><i class="out"></i>Egresos</span><span><i class="in"></i>Ingresos</span></div>' : '') +
       '<p class="mc-hint">Tocá un mes para ver sus movimientos.</p>';
 
     var tip = el.querySelector(".mc-tip"), wrap = el.querySelector(".mc-wrap");
     el.querySelectorAll(".mc-bar").forEach(function(g){
       var m = g.getAttribute("data-ym"), d = data[m];
       function show(){
-        if(!d || !d.total) return;
-        tip.innerHTML = '<div class="mc-tip-title">'+esc(monthLabel(m))+'</div><div class="mc-tip-amt">'+money(d.total)+'</div>' +
+        if(!d || !(d.total || d.income)) return;
+        tip.innerHTML = '<div class="mc-tip-title">'+esc(monthLabel(m))+'</div>' +
+          (dual ? '<div class="mc-tip-sub">Egresos '+money(d.total || 0)+' · Ingresos '+money(d.income || 0)+'</div>'
+                : '<div class="mc-tip-amt">'+money(d.total)+'</div>') +
           (d.sub ? '<div class="mc-tip-sub">'+esc(d.sub)+'</div>' : '');
         tip.hidden = false;
         var gr = g.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
@@ -1733,8 +1767,8 @@
       // iPhone no manda el clic (hay que tocar dos veces). Un toque va directo al mes.
       g.addEventListener("pointerenter", function(ev){ if(ev.pointerType === "mouse") show(); });
       g.addEventListener("pointerleave", function(ev){ if(ev.pointerType === "mouse") hide(); });
-      g.addEventListener("click", function(){ if(d && d.total) onPick(m); });
-      g.addEventListener("keydown", function(ev){ if((ev.key === "Enter" || ev.key === " ") && d && d.total){ ev.preventDefault(); onPick(m); } });
+      g.addEventListener("click", function(){ if(d && (d.total || d.income)) onPick(m); });
+      g.addEventListener("keydown", function(ev){ if((ev.key === "Enter" || ev.key === " ") && d && (d.total || d.income)){ ev.preventDefault(); onPick(m); } });
     });
   }
 
@@ -1800,6 +1834,9 @@
         payer: st.from === "me" ? "Vos" : memberName(st.from),
         extra:(st.from === "me" ? "Vos" : memberName(st.from)) + " → " + (st.to === "me" ? "vos" : memberName(st.to)), status:"pago"};
     }));
+    var incomes = isPersonal ? incomeRows() : [];
+    if(incomes.length) rows.forEach(function(r){ r.type = "Egreso"; });
+    rows = rows.concat(incomes);
     renderMovTable(document.getElementById("groupMovements"), "group", rows, renderGroupScreen, {split: isPersonal ? 1 : g.memberIds.length});
 
     // ---- Resumen mensual: barras por mes (total; en grupos, también tu parte)
@@ -1809,6 +1846,11 @@
       if(!months[ym]) months[ym] = {total:0, mine:0};
       months[ym].total += e.amount;
       months[ym].mine += isPersonal ? e.amount : (myShareOf(e) || 0);
+    });
+    incomes.forEach(function(r){
+      var ym = r.date.slice(0,7);
+      if(!months[ym]) months[ym] = {total:0, mine:0};
+      months[ym].income = (months[ym].income || 0) + r.amount;
     });
     Object.keys(months).forEach(function(ym){ if(!isPersonal) months[ym].sub = "Tu parte: " + money(months[ym].mine); });
     renderMonthChart(document.getElementById("groupMonthly"), months, function(ym){

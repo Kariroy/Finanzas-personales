@@ -8,6 +8,8 @@
   --accent-ink:#F4FBF8;
   --accent-soft:#DCEAE4;
   --warn:#B5652A;
+  --income:#2a78d6;
+  --outgo:#d64545;
   --warn-soft:#F4E3D3;
   --border:#E3DFD3;
   --shadow: 0 1px 2px rgba(30,42,34,0.06), 0 6px 20px -8px rgba(30,42,34,0.18);
@@ -32,6 +34,10 @@
     --accent-ink:#0E1A15;
     --accent-soft:#20342C;
     --warn:#E3A468;
+  --income:#3987e5;
+  --outgo:#e5605f;
+    --income:#3987e5;
+    --outgo:#e5605f;
     --warn-soft:#3A2A1C;
     --border:#28372F;
     --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 10px 24px -10px rgba(0,0,0,0.5);
@@ -1200,3 +1206,13 @@ input[type="date"]::-webkit-date-and-time-value{ text-align:left; margin:0; }
 .cat-combo-empty{ color:var(--ink-soft); padding:10px 8px; font-size:0.9rem; }
 /* Sin encabezado arriba: el contenido deja lugar para la barra de estado del iPhone. */
 main{ padding-top:calc(18px + env(safe-area-inset-top, 0px)); }
+
+/* ingresos (Personal) */
+.c-amt.income{ color:var(--income); }
+.c-status.income{ color:var(--income); }
+.mc-fill.out{ fill:var(--outgo); }
+.mc-fill.in{ fill:var(--income); }
+.mc-legend{ display:flex; gap:14px; justify-content:center; font-size:0.78rem; color:var(--ink-soft); margin-top:4px; }
+.mc-legend i{ display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+.mc-legend i.out{ background:var(--outgo); }
+.mc-legend i.in{ background:var(--income); }
