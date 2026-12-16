@@ -1438,7 +1438,9 @@
     if(r.extra) parts.push(r.extra);
     return parts.join(" · ");
   }
-  function renderMovTable(el, tid, rows, rerender){
+  // opts.split: en un grupo, entre cuántos se divide (el pie muestra la parte de cada uno).
+  function renderMovTable(el, tid, rows, rerender, opts){
+    opts = opts || {};
     var st = tableState(tid);
     if(rows.length === 0){
       el.innerHTML = '<div class="empty-state">Todavía no hay movimientos.</div>';
@@ -1486,9 +1488,10 @@
         th("fecha", "Fecha", !!st.months) + th("cat", "Categoría", !!st.cats) + th("total", "Total", !!st.sort, "num") +
       '</tr></thead><tbody>' +
       (body || '<tr><td colspan="3" class="empty-state">Nada coincide con el filtro.</td></tr>') +
-      '</tbody><tfoot><tr><td colspan="2">'+gastos.length+' gasto'+(gastos.length === 1 ? "" : "s") +
-        (filtered ? ' · <button type="button" class="link-btn" data-clear>Quitar filtros</button>' : '') +
-      '</td><td class="num">'+money(total)+'</td></tr></tfoot></table>';
+      '</tbody><tfoot><tr><td'+(opts.split > 1 ? '' : ' colspan="2"')+'>'+gastos.length+' gasto'+(gastos.length === 1 ? "" : "s") +
+        (filtered ? ' · <button type="button" class="link-btn" data-clear>Quitar filtros</button>' : '') + '</td>' +
+        (opts.split > 1 ? '<td class="num"><div class="c-amt">'+money(total / opts.split)+'</div><div class="c-status">'+(opts.split === 2 ? "la mitad" : "c/u")+'</div></td>' : '') +
+      '<td class="num"><div class="c-amt">'+money(total)+'</div><div class="c-status">total</div></td></tr></tfoot></table>';
 
     el.querySelectorAll(".th-btn").forEach(function(btn){
       btn.addEventListener("click", function(){ openFilterPop(btn, tid, btn.getAttribute("data-col"), rows, rerender); });
@@ -1747,7 +1750,7 @@
         payer: st.from === "me" ? "Vos" : memberName(st.from),
         extra:(st.from === "me" ? "Vos" : memberName(st.from)) + " → " + (st.to === "me" ? "vos" : memberName(st.to)), status:"pago"};
     }));
-    renderMovTable(document.getElementById("groupMovements"), "group", rows, renderGroupScreen);
+    renderMovTable(document.getElementById("groupMovements"), "group", rows, renderGroupScreen, {split: isPersonal ? 1 : g.memberIds.length});
 
     // ---- Resumen mensual: barras por mes (total; en grupos, también tu parte)
     var months = {};
