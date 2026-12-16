@@ -1216,3 +1216,27 @@ main{ padding-top:calc(18px + env(safe-area-inset-top, 0px)); }
 .mc-legend i{ display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
 .mc-legend i.out{ background:var(--outgo); }
 .mc-legend i.in{ background:var(--income); }
+
+/* Pantalla para anotar: fondo bordó en Egreso y verde oscuro en Ingreso */
+body[data-entry="gasto"], body[data-entry="gasto"] .app{ background:#5a1824; }
+body[data-entry="ingreso"], body[data-entry="ingreso"] .app{ background:#153a2a; }
+body[data-entry] .es-btn{ color:#fff; }
+body[data-entry] .demo-note{ color:rgba(255,255,255,0.75); }
+body[data-entry] .today-toggle > summary{ color:rgba(255,255,255,0.8); }
+
+/* El formulario ocupa casi toda la pantalla (más lugar para deslizar), con Guardar abajo */
+#panel-nuevo #newExpenseSlot > .card, #panel-nuevo #newIncomeSlot > .card{
+  min-height:calc(100vh - 250px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  min-height:calc(100dvh - 250px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  display:flex; flex-direction:column;
+}
+#panel-nuevo #newExpenseSlot > .card > .form-grid, #panel-nuevo #newIncomeSlot > .card > .form-grid{
+  flex:1; display:flex; flex-direction:column;
+}
+#panel-nuevo #newExpenseSlot .btn-primary, #panel-nuevo #newIncomeSlot .btn-primary{ margin-top:auto; }
+
+/* «Cargados hoy»: flechita para arriba (también se abre deslizando para arriba) */
+.today-toggle > summary{ display:flex; flex-direction:column; align-items:center; gap:2px; }
+.today-toggle > summary::after{ content:none; }
+.today-arrow{ font-size:1.3rem; line-height:1; transition:transform .15s; }
+.today-toggle[open] .today-arrow{ transform:rotate(180deg); }

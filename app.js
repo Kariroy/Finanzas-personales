@@ -502,9 +502,12 @@
     document.getElementById("incAccount").innerHTML = accs.length
       ? accs.map(function(a){ return '<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>'; }).join("")
       : '<option value="">Creá una cuenta en Finanzas</option>';
-    document.getElementById("incCategory").innerHTML = (fin.settings.incomeCategories || INCOME_CATS).map(function(c){
+    var incSel = document.getElementById("incCategory"), prevInc = incSel.value;
+    incSel.innerHTML = (fin.settings.incomeCategories || INCOME_CATS).map(function(c){
       return '<option value="'+esc(c)+'">'+esc(c)+'</option>';
     }).join("");
+    if(prevInc) incSel.value = prevInc;
+    incCatCombo().paint();
     syncIncomeCurrency();
     updatePayRow();
   }
@@ -537,6 +540,12 @@
   }
 
   // ---- ingreso ----
+  // Categoría de ingreso: el mismo desplegable con buscador que en Egreso (se arma una sola vez).
+  var incCatComboObj = null;
+  function incCatCombo(){
+    return incCatComboObj || (incCatComboObj = makeCatCombo(document.getElementById("incCategory"),
+      document.getElementById("incCatCombo"), function(){ return "var(--income)"; }));
+  }
   var incAmount = document.getElementById("incAmount");
   function syncIncomeCurrency(){
     var acc = null; // "Entra en" está oculto: la moneda se elige a mano
@@ -620,6 +629,7 @@
       Object.keys(panels).forEach(function(k){ panels[k].classList.remove("active"); });
       panels[btn.dataset.tab].classList.add("active");
       currentTab = btn.dataset.tab;
+      paintEntryBg();
       updateFab();
       if(currentTab === "nuevo") focusAmount();
       if(btn.dataset.tab === "grupos") renderGroupList();
@@ -640,58 +650,53 @@
 
   // ---------------- form: populate selects ----------------
   var categoriaSel = document.getElementById("categoria");
-  // Categoría: desplegable con buscador. El <select> queda oculto y guarda el valor elegido.
-  var catComboBtn = document.getElementById("catComboBtn");
-  var catComboPop = document.getElementById("catComboPop");
-  var catComboSearch = document.getElementById("catComboSearch");
-  var catComboList = document.getElementById("catComboList");
+  // Categoría: desplegable con buscador. El <select> oculto guarda el valor elegido.
+  // Se usa en Egreso y en Ingreso (cada uno con su <select> y su caja .cat-combo).
   function plainText(t){ return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
-  function renderCatChips(){
-    var o = categoriaSel.options[categoriaSel.selectedIndex];
-    document.getElementById("catComboText").textContent = o ? o.textContent : "Elegí una categoría";
-    document.getElementById("catComboDot").style.background = o ? categoryColorVar(o.value) : "transparent";
+  function makeCatCombo(select, box, colorOf){
+    var btn = box.querySelector(".cat-combo-btn"), pop = box.querySelector(".cat-combo-pop");
+    var search = pop.querySelector("input"), list = pop.querySelector(".cat-combo-list");
+    function paint(){
+      var o = select.options[select.selectedIndex];
+      box.querySelector(".cat-combo-text").textContent = o ? o.textContent : "Elegí una categoría";
+      box.querySelector(".c-dot").style.background = o ? colorOf(o.value) : "transparent";
+    }
+    function matches(){
+      var q = plainText(search.value.trim());
+      return Array.prototype.filter.call(select.options, function(o){ return !q || plainText(o.textContent).indexOf(q) !== -1; });
+    }
+    function renderList(){
+      var items = matches();
+      list.innerHTML = items.length === 0 ? '<div class="cat-combo-empty">Sin resultados</div>' : items.map(function(o){
+        var on = o.value === select.value;
+        return '<button type="button" class="cat-combo-item'+(on ? ' active' : '')+'" role="option" aria-selected="'+on+'" data-id="'+esc(o.value)+'">' +
+          '<span class="c-dot" style="background:'+colorOf(o.value)+'"></span>'+esc(o.textContent)+'</button>';
+      }).join("");
+    }
+    function open(){
+      search.value = "";
+      renderList();
+      pop.hidden = false;
+      btn.setAttribute("aria-expanded", "true");
+      try{ search.focus({preventScroll:true}); }catch(e){}
+    }
+    function close(){ pop.hidden = true; btn.setAttribute("aria-expanded", "false"); }
+    function pick(id){ select.value = id; paint(); close(); }
+    btn.addEventListener("click", function(){ if(pop.hidden) open(); else close(); });
+    search.addEventListener("input", renderList);
+    search.addEventListener("keydown", function(ev){
+      if(ev.key === "Enter"){ ev.preventDefault(); var first = matches()[0]; if(first) pick(first.value); }
+      else if(ev.key === "Escape"){ close(); btn.focus(); }
+    });
+    list.addEventListener("click", function(ev){
+      var b = ev.target.closest(".cat-combo-item");
+      if(b) pick(b.getAttribute("data-id"));
+    });
+    document.addEventListener("click", function(ev){ if(!pop.hidden && !box.contains(ev.target)) close(); });
+    return {paint:paint};
   }
-  function catMatches(){
-    var q = plainText(catComboSearch.value.trim());
-    return Array.prototype.filter.call(categoriaSel.options, function(o){ return !q || plainText(o.textContent).indexOf(q) !== -1; });
-  }
-  function renderCatList(){
-    var list = catMatches();
-    catComboList.innerHTML = list.length === 0 ? '<div class="cat-combo-empty">Sin resultados</div>' : list.map(function(o){
-      var on = o.value === categoriaSel.value;
-      return '<button type="button" class="cat-combo-item'+(on ? ' active' : '')+'" role="option" aria-selected="'+on+'" data-id="'+esc(o.value)+'">' +
-        '<span class="c-dot" style="background:'+categoryColorVar(o.value)+'"></span>'+esc(o.textContent)+'</button>';
-    }).join("");
-  }
-  function openCatCombo(){
-    catComboSearch.value = "";
-    renderCatList();
-    catComboPop.hidden = false;
-    catComboBtn.setAttribute("aria-expanded", "true");
-    try{ catComboSearch.focus({preventScroll:true}); }catch(e){}
-  }
-  function closeCatCombo(){
-    catComboPop.hidden = true;
-    catComboBtn.setAttribute("aria-expanded", "false");
-  }
-  function pickCat(id){
-    categoriaSel.value = id;
-    renderCatChips();
-    closeCatCombo();
-  }
-  catComboBtn.addEventListener("click", function(){ if(catComboPop.hidden) openCatCombo(); else closeCatCombo(); });
-  catComboSearch.addEventListener("input", renderCatList);
-  catComboSearch.addEventListener("keydown", function(ev){
-    if(ev.key === "Enter"){ ev.preventDefault(); var first = catMatches()[0]; if(first) pickCat(first.value); }
-    else if(ev.key === "Escape"){ closeCatCombo(); catComboBtn.focus(); }
-  });
-  catComboList.addEventListener("click", function(ev){
-    var b = ev.target.closest(".cat-combo-item");
-    if(b) pickCat(b.getAttribute("data-id"));
-  });
-  document.addEventListener("click", function(ev){
-    if(!catComboPop.hidden && !ev.target.closest("#catCombo")) closeCatCombo();
-  });
+  var catCombo = makeCatCombo(categoriaSel, document.getElementById("catCombo"), categoryColorVar);
+  function renderCatChips(){ catCombo.paint(); }
   var descripcionInput = document.getElementById("descripcion");
   var withSelect = document.getElementById("withSelect");
   var paidBySel = document.getElementById("paidBy");
@@ -2948,6 +2953,7 @@
     document.getElementById("newDebtSlot").hidden = mode !== "deuda";
     document.getElementById("newIncomeSlot").hidden = mode !== "ingreso";
     document.getElementById("todaySection").hidden = mode !== "gasto";
+    paintEntryBg();
     if(mode === "deuda"){ prepareDebtForm(null); mountDebtForm("panel"); }
     if(mode === "ingreso") resetIncomeForm();
     focusAmount();
@@ -2955,7 +2961,14 @@
   document.querySelectorAll(".es-btn").forEach(function(b){
     b.addEventListener("click", function(){ setEntryMode(b.getAttribute("data-mode")); });
   });
+  // Fondo de la pantalla para anotar: bordó en Egreso, verde oscuro en Ingreso.
+  function paintEntryBg(){
+    if(currentTab === "nuevo") document.body.setAttribute("data-entry", entryMode);
+    else document.body.removeAttribute("data-entry");
+  }
+  paintEntryBg();
   // Deslizar el dedo a los costados en "Nuevo gasto" pasa a Ingreso / Deudas (en el orden de las pestañas).
+  // Deslizar para arriba abre «Cargados hoy» (y para abajo lo cierra).
   (function(){
     var panel = document.getElementById("panel-nuevo");
     var x0 = null, y0 = 0, t0 = 0;
@@ -2967,7 +2980,14 @@
       if(x0 === null) return;
       var t = ev.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
       x0 = null;
-      if(Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - t0 > 800) return;
+      if(Date.now() - t0 > 800) return;
+      if(Math.abs(dy) >= 60 && Math.abs(dy) > Math.abs(dx) * 1.5 && entryMode === "gasto"){
+        var today = document.querySelector("#todaySection .today-toggle");
+        if(dy < 0 && !today.open){ today.open = true; setTimeout(function(){ today.scrollIntoView({behavior:"smooth", block:"start"}); }, 30); }
+        else if(dy > 0 && today.open && window.scrollY < 10) today.open = false;
+        return;
+      }
+      if(Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
       var modes = Array.prototype.filter.call(document.querySelectorAll(".es-btn"), function(b){ return !b.hidden; })
         .map(function(b){ return b.getAttribute("data-mode"); });
       var i = modes.indexOf(entryMode) + (dx < 0 ? 1 : -1);
