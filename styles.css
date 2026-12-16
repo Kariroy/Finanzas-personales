@@ -1198,3 +1198,5 @@ input[type="date"]::-webkit-date-and-time-value{ text-align:left; margin:0; }
 .cat-combo-item:hover, .cat-combo-item.active{ background:var(--surface-2); }
 .cat-combo-item.active{ font-weight:600; }
 .cat-combo-empty{ color:var(--ink-soft); padding:10px 8px; font-size:0.9rem; }
+/* Sin encabezado arriba: el contenido deja lugar para la barra de estado del iPhone. */
+main{ padding-top:calc(18px + env(safe-area-inset-top, 0px)); }

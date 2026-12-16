@@ -597,7 +597,7 @@
   });
 
   // ---------------- tabs ----------------
-  var tabButtons = document.querySelectorAll(".tab-btn");
+  var tabButtons = document.querySelectorAll(".tab-btn[data-tab]"); // ⚙ Ajustes también está en la barra, pero abre la configuración
   var panels = {
     nuevo: document.getElementById("panel-nuevo"),
     grupos: document.getElementById("panel-grupos"),
