@@ -86,7 +86,9 @@
       incomeCategories:["Sueldo","Freelance","Aguinaldo","Ventas","Regalos","Otros"]}};
   }
   function categoryName(id){
-    var c = CATEGORIES.filter(function(x){ return x.id === id; })[0];
+    // las de siempre y las propias de cada grupo (celular → ✎ del grupo)
+    var all = CATEGORIES.concat.apply(CATEGORIES, ((D && D.groups) || []).map(function(g){ return g.categories || []; }));
+    var c = all.filter(function(x){ return x.id === id; })[0];
     return c ? c.name : (id || "Otros");
   }
   function groupById(id){ return D.groups.filter(function(g){ return g.id === id; })[0]; }
@@ -363,7 +365,7 @@
   function fetchRemote(){
     var user = session.user, gen = writeGen;
     return Promise.all([
-      sb.from("groups").select("id,name").order("created_at"),
+      sb.from("groups").select("*").order("created_at"),
       sb.from("group_members").select("id,group_id,user_id,name"),
       sb.from("expenses").select("*"),
       sb.from("settlements").select("*"),
@@ -388,7 +390,7 @@
         countFrom: meta.count_from || null,
         members: memberRows.filter(function(m){ return !mine[m.id]; }).map(function(m){ return {id:m.id, name:m.name, userId:m.user_id}; }),
         groups: res[0].data.map(function(g){
-          return {id:g.id, name:g.name, memberIds: memberRows.filter(function(m){ return m.group_id === g.id; }).map(function(m){ return loc(m.id); })};
+          return {id:g.id, name:g.name, categories: Array.isArray(g.categories) ? g.categories : null, memberIds: memberRows.filter(function(m){ return m.group_id === g.id; }).map(function(m){ return loc(m.id); })};
         }),
         expenses: res[2].data.map(function(r){
           var shared = !!r.group_id;

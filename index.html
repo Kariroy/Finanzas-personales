@@ -161,6 +161,16 @@
         <input type="text" id="groupEditName" maxlength="60">
       </div>
       <div id="groupEditMembers"></div>
+      <div class="field" id="groupEditCatsField">
+        <label>Categorías del grupo</label>
+        <div class="cat-editor" id="groupEditCats"></div>
+        <div class="cat-add">
+          <input type="text" id="groupEditCatNew" maxlength="30" placeholder="Nueva categoría">
+          <button type="button" class="btn-ghost" id="groupEditCatAdd">Agregar</button>
+        </div>
+        <p class="hint">Son las que aparecen al anotar un gasto en este grupo. En Personal se ven todas.</p>
+      </div>
+      <p class="hint" id="groupEditPersonalNote" hidden>En Personal aparecen las categorías de siempre y las de todos tus grupos.</p>
       <div class="field">
         <label for="groupEditBudget">Presupuesto mensual (opcional)</label>
         <input type="number" id="groupEditBudget" placeholder="Sin presupuesto" step="0.01" min="0" inputmode="decimal">

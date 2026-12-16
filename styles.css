@@ -1306,3 +1306,10 @@ body[data-entry] main{ padding-bottom:calc(56px + env(safe-area-inset-bottom, 0p
 .mc-budget{ stroke:var(--warn); stroke-width:1.5; stroke-dasharray:5 4; }
 .mc-budget-label{ font-size:9px; fill:var(--warn); font-weight:600; }
 .new-group-btn{ width:100%; margin:4px 0 12px; }
+/* editor de categorías del grupo */
+.cat-editor{ display:flex; flex-wrap:wrap; gap:6px; }
+.cat-pill{ display:inline-flex; align-items:center; background:var(--surface-2); border:1px solid var(--border); border-radius:999px; padding:2px 4px 2px 10px; }
+.cat-pill input{ border:none; background:none; padding:4px 0; width:auto; min-width:0; field-sizing:content; max-width:140px; font-size:16px; }
+.cat-pill button{ border:none; background:none; color:var(--ink-soft); font-size:1.1rem; line-height:1; padding:4px 6px; cursor:pointer; }
+.cat-add{ display:flex; gap:8px; margin-top:8px; }
+.cat-add input{ flex:1; font-size:16px; }

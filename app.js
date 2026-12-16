@@ -215,6 +215,7 @@
             inviteCode: g.invite_code,
             createdByMe: g.created_by === user.id,
             budget: g.budget != null ? Number(g.budget) : null,
+            categories: Array.isArray(g.categories) && g.categories.length ? g.categories : null,
             memberIds: memberRows.filter(function(m){ return m.group_id === g.id; })
               .map(function(m){ return toLocalMember(m.id); })
           };
@@ -316,8 +317,28 @@
     var m = state.members.filter(function(x){return x.id===id;})[0];
     return m ? m.name : "—";
   }
+  // Categorías: las de siempre (state.categories) y las propias de cada grupo (g.categories).
+  function allCategories(){
+    var seen = {}, out = [];
+    state.categories.concat.apply(state.categories, state.groups.map(function(g){ return g.categories || []; }))
+      .forEach(function(c){ if(c && c.id && !seen[c.id]){ seen[c.id] = true; out.push(c); } });
+    return out;
+  }
+  // Las que se ofrecen al anotar: las del grupo (o las de siempre); en Personal, todas (sin repetir nombres).
+  function categoriesFor(groupId){
+    if(groupId && groupId !== "individual" && groupId !== PERSONAL){
+      var g = groupById(groupId);
+      return g && g.categories && g.categories.length ? g.categories : state.categories;
+    }
+    var names = {};
+    return allCategories().filter(function(c){
+      var k = String(c.name).trim().toLowerCase();
+      if(names[k]) return false;
+      names[k] = true; return true;
+    });
+  }
   function categoryName(id){
-    var c = state.categories.filter(function(x){return x.id===id;})[0];
+    var c = allCategories().filter(function(x){return x.id===id;})[0];
     return c ? c.name : "Otros";
   }
   function groupById(id){
@@ -719,9 +740,18 @@
   // currentSplit: null cuando es individual, o {splitType, paidBy, owedBy} cuando es compartido
   var currentSplit = null;
 
-  function populateFormSelects(){
-    fillSelect(categoriaSel, state.categories, function(c){return c.id;}, function(c){return c.name;});
+  function refreshCategoryOptions(){
+    var prev = categoriaSel.value;
+    var list = categoriesFor(withSelect.value || "individual");
+    // si el gasto que se edita tiene una categoría que no está en la lista, se agrega para no perderla
+    if(prev && !list.some(function(c){ return c.id === prev; }) && allCategories().some(function(c){ return c.id === prev; })){
+      list = list.concat([{id:prev, name:categoryName(prev)}]);
+    }
+    fillSelect(categoriaSel, list, function(c){return c.id;}, function(c){return c.name;});
+    if(prev && list.some(function(c){ return c.id === prev; })) categoriaSel.value = prev;
     renderCatChips();
+  }
+  function populateFormSelects(){
     var opts = [{id:"individual", name:"Personal"}].concat(
       state.groups.map(function(g){ return {id:g.id, name:g.name}; })
     );
@@ -735,6 +765,7 @@
 
   function onWithChange(){
     var val = withSelect.value;
+    refreshCategoryOptions();
     if(val === "individual"){
       currentSplit = null;
       splitSummaryRow.classList.remove("show");
@@ -1024,6 +1055,14 @@
       if(e.splitType === "completo") currentSplit.owedBy = e.owedBy;
       updateSplitSummaryText();
     }
+    // la categoría va después del grupo (cada grupo tiene sus categorías)
+    if(!Array.prototype.some.call(categoriaSel.options, function(o){ return o.value === e.categoryId; })){
+      var opt = document.createElement("option");
+      opt.value = e.categoryId; opt.textContent = categoryName(e.categoryId);
+      categoriaSel.appendChild(opt);
+    }
+    categoriaSel.value = e.categoryId;
+    renderCatChips();
     editingId = e.id;
     expIgnoredBox.checked = !!e.ignored;
     syncExpIgnored();
@@ -1085,7 +1124,12 @@
 
   function categoryColorVar(categoryId){
     var idx = state.categories.findIndex(function(c){ return c.id === categoryId; });
-    if(idx < 0) idx = 0;
+    if(idx < 0){
+      // categoría propia de un grupo: color fijo según el nombre
+      var name = categoryName(categoryId), h = 0;
+      for(var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+      idx = h;
+    }
     return "var(--series-" + ((idx % 8) + 1) + ")";
   }
 
@@ -1603,7 +1647,7 @@
     } else if(col === "cat"){
       var cats = {};
       rows.forEach(function(r){ cats[r.catId] = true; });
-      items = state.categories.filter(function(c){ return cats[c.id]; }).map(function(c){ return {value:c.id, label:c.name}; });
+      items = allCategories().filter(function(c){ return cats[c.id]; }).map(function(c){ return {value:c.id, label:c.name}; });
       if(cats[PAGO_CAT]) items.push({value:PAGO_CAT, label:"Pago"});
       if(cats[INCOME_CAT]) items.push({value:INCOME_CAT, label:"Ingreso"});
       selected = st.cats;
@@ -2297,8 +2341,48 @@
     var g = groupById(groupId);
     return g && g.budget ? g.budget : null;
   }
+  // Editor de categorías del grupo (en la ventana "Editar grupo").
+  var editCats = [];
+  function renderCatEditor(){
+    document.getElementById("groupEditCats").innerHTML = editCats.map(function(c, i){
+      return '<span class="cat-pill"><input type="text" maxlength="30" value="'+esc(c.name)+'" data-cat="'+i+'" aria-label="Nombre de la categoría">' +
+        '<button type="button" data-del="'+i+'" aria-label="Quitar '+esc(c.name)+'">×</button></span>';
+    }).join("");
+    document.getElementById("groupEditCats").querySelectorAll("[data-del]").forEach(function(b){
+      b.addEventListener("click", function(){
+        if(editCats.length <= 1){ showToast("El grupo necesita al menos una categoría"); return; }
+        // Una categoría con gastos en este grupo no se quita: esos gastos se quedarían sin su nombre.
+        var c = editCats[Number(b.getAttribute("data-del"))];
+        var used = state.expenses.filter(function(e){ return e.groupId === editingGroupId && e.categoryId === c.id; }).length;
+        if(used){ showToast("“" + c.name + "” tiene " + used + " gasto" + (used === 1 ? "" : "s") + " en este grupo: podés cambiarle el nombre, pero no quitarla"); return; }
+        editCats.splice(Number(b.getAttribute("data-del")), 1); renderCatEditor();
+      });
+    });
+    document.getElementById("groupEditCats").querySelectorAll("input[data-cat]").forEach(function(inp){
+      inp.addEventListener("input", function(){ editCats[Number(inp.getAttribute("data-cat"))].name = inp.value; });
+    });
+  }
+  function addEditCat(){
+    var inp = document.getElementById("groupEditCatNew"), name = inp.value.trim();
+    if(!name) return;
+    if(editCats.some(function(c){ return c.name.trim().toLowerCase() === name.toLowerCase(); })){ showToast("Ya está"); return; }
+    // si ya existe en otro grupo (o es de las de siempre) se reusa, así en Personal no se duplica
+    var same = allCategories().filter(function(c){ return c.name.trim().toLowerCase() === name.toLowerCase(); })[0];
+    editCats.push(same ? {id:same.id, name:same.name} : {id:"c-" + uid().slice(0, 8), name:name});
+    inp.value = "";
+    renderCatEditor();
+  }
+  document.getElementById("groupEditCatAdd").addEventListener("click", addEditCat);
+  document.getElementById("groupEditCatNew").addEventListener("keydown", function(ev){ if(ev.key === "Enter"){ ev.preventDefault(); addEditCat(); } });
   function openGroupEdit(groupId){
     var isPersonal = groupId === PERSONAL;
+    document.getElementById("groupEditCatsField").hidden = isPersonal;
+    document.getElementById("groupEditPersonalNote").hidden = !isPersonal;
+    if(!isPersonal){
+      var gg = groupById(groupId);
+      editCats = ((gg && gg.categories) || state.categories).map(function(c){ return {id:c.id, name:c.name}; });
+      renderCatEditor();
+    }
     document.getElementById("groupEditTitle").textContent = isPersonal ? "Presupuesto de Personal" : "Editar grupo";
     document.getElementById("groupEditNameField").hidden = isPersonal;
     document.getElementById("groupDeleteSection").hidden = isPersonal;
@@ -2356,6 +2440,11 @@
     if(!g) return;
     var budgetChanged = (g.budget || null) !== budget;
     g.budget = budget;
+    var cats = editCats.map(function(c){ return {id:c.id, name:String(c.name).trim()}; }).filter(function(c){ return c.name; });
+    var isDefault = cats.length === state.categories.length && cats.every(function(c, i){ return c.id === state.categories[i].id && c.name === state.categories[i].name; });
+    var newCats = isDefault ? null : cats;
+    var catsChanged = JSON.stringify(g.categories || null) !== JSON.stringify(newCats);
+    g.categories = newCats;
     var name = document.getElementById("groupEditName").value.trim();
     if(!name){ showToast("Poné un nombre para el grupo"); return; }
     var memberChanges = [];
@@ -2371,8 +2460,11 @@
     persist(function(){
       var ops = [];
       if(nameChanged) ops.push(sb.from("groups").update({name:name}).eq("id", g.id));
-      if(budgetChanged) ops.push(sb.from("groups").update({budget:budget}).eq("id", g.id).then(function(r){
-        if(r.error && (/budget/.test(r.error.message || "") || r.error.code === "42501")){ showToast("Falta correr supabase/15-presupuesto.sql"); return {}; }
+      var extra = {};
+      if(budgetChanged) extra.budget = budget;
+      if(catsChanged) extra.categories = newCats;
+      if(budgetChanged || catsChanged) ops.push(sb.from("groups").update(extra).eq("id", g.id).then(function(r){
+        if(r.error && (/budget|categories/.test(r.error.message || "") || r.error.code === "42501")){ showToast("Falta correr supabase/15-presupuesto.sql"); return {}; }
         return r;
       }));
       memberChanges.forEach(function(c){ ops.push(sb.from("group_members").update({name:c.name}).eq("id", c.id)); });
