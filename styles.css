@@ -1165,3 +1165,11 @@ input[type="date"]::-webkit-date-and-time-value{ text-align:left; margin:0; }
 .chip-filter{ border:1px solid var(--border) !important; border-radius:999px; padding:4px 10px !important; background:var(--surface); }
 .chip-filter.active{ border-color:var(--accent) !important; }
 .mov-table tfoot tr.foot-amounts td{ padding-top:4px; font-weight:700; color:var(--ink); font-size:inherit; }
+.mov-table th.th-plain{ font-size:0.7rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--ink-soft); }
+.mov-table.with-paid th:nth-child(1){ width:42px; }
+.mov-table.with-paid th:nth-child(3){ width:62px; }
+.mov-table.with-paid th:nth-child(4){ width:78px; }
+.mov-table.with-paid td.c-date{ font-size:0.74rem; }
+.mov-table.with-paid .c-amt{ font-size:0.86rem; }
+.mov-table.with-paid th .th-btn, .mov-table.with-paid th.th-plain{ font-size:0.62rem; letter-spacing:0.03em; }
+.mov-table.with-paid .th-btn, .mov-table.with-paid th.th-plain{ white-space:normal; text-align:right; line-height:1.15; }

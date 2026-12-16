@@ -1439,7 +1439,7 @@
     return parts.join(" · ");
   }
   // opts.split: en un grupo, entre cuántos se divide (el pie muestra la parte de cada uno).
-  // opts.paid: en el Resumen, el pie muestra también cuánto pagaste completo (fila.paid).
+  // opts.paid: en el Resumen, columna "Pagué" (el gasto completo si lo pagaste vos, fila.paid) y "Me corresponde".
   function renderMovTable(el, tid, rows, rerender, opts){
     opts = opts || {};
     var st = tableState(tid);
@@ -1480,21 +1480,26 @@
         '<td class="c-date">'+dayLabel(r.date)+'</td>' +
         '<td class="c-cat"><div class="c-cat-name"><span class="c-dot" style="background:'+catColor(r.catId)+'"></span>'+esc(r.title || catLabel(r.catId))+'</div>' +
           (subLine(r) ? '<div class="c-desc">'+esc(subLine(r))+'</div>' : '') + '</td>' +
+        (opts.paid ? '<td class="num"><div class="c-amt'+(r.paid ? '' : ' muted')+'">'+(r.paid ? money(r.paid) : '—')+'</div></td>' : '') +
         '<td class="num"><div class="c-amt">'+money(r.amount)+'</div>' +
           (r.status ? '<div class="c-status '+(r.cls || "")+'">'+esc(r.status)+'</div>' : '') + '</td>' +
       '</tr>';
     }).join("");
     el.innerHTML = (chips ? '<div class="mov-filters">' + chips + '</div>' : '') +
-      '<table class="mov-table"><thead><tr>' +
-        th("fecha", "Fecha", !!st.months) + th("cat", "Categoría", !!st.cats) + th("total", "Total", !!st.sort, "num") +
+      '<table class="mov-table'+(opts.paid ? ' with-paid' : '')+'"><thead><tr>' +
+        th("fecha", "Fecha", !!st.months) + th("cat", "Categoría", !!st.cats) +
+        (opts.paid ? '<th class="num th-plain">Pagué</th>' : '') + th("total", opts.paid ? "Me corresponde" : "Total", !!st.sort, "num") +
       '</tr></thead><tbody>' +
-      (body || '<tr><td colspan="3" class="empty-state">Nada coincide con el filtro.</td></tr>') +
+      (body || '<tr><td colspan="'+(opts.paid ? 4 : 3)+'" class="empty-state">Nada coincide con el filtro.</td></tr>') +
       '</tbody><tfoot>' + (function(){
         var count = gastos.length+' gasto'+(gastos.length === 1 ? "" : "s") +
           (filtered ? ' · <button type="button" class="link-btn" data-clear>Quitar filtros</button>' : '');
-        var extra = opts.split > 1 ? {v: total / opts.split, label: opts.split === 2 ? "la mitad" : "c/u"}
-          : opts.paid ? {v: gastos.reduce(function(sum, r){ return sum + (r.paid || 0); }, 0), label: "pagaste"} : null;
-        var totalCell = '<td class="num"><div class="c-amt">'+money(total)+'</div><div class="c-status">'+(opts.paid ? "tu parte" : "total")+'</div></td>';
+        var totalCell = '<td class="num"><div class="c-amt">'+money(total)+'</div><div class="c-status">total</div></td>';
+        if(opts.paid){
+          var paid = gastos.reduce(function(sum, r){ return sum + (r.paid || 0); }, 0);
+          return '<tr><td colspan="2">'+count+'</td><td class="num"><div class="c-amt">'+money(paid)+'</div></td><td class="num"><div class="c-amt">'+money(total)+'</div></td></tr>';
+        }
+        var extra = opts.split > 1 ? {v: total / opts.split, label: opts.split === 2 ? "la mitad" : "c/u"} : null;
         // Con un monto extra (mitad o pagaste), va en una segunda fila para no achicar las columnas.
         if(!extra) return '<tr><td colspan="2">'+count+'</td>'+totalCell+'</tr>';
         return '<tr><td colspan="3">'+count+'</td></tr>' +
@@ -2469,7 +2474,7 @@
       var e = x.expense, extra = "";
       if(e.scope === "compartido"){
         var g = groupById(e.groupId);
-        extra = (g ? g.name : "Grupo") + " · tu parte de " + money(e.amount);
+        extra = g ? g.name : "Grupo";
       } else if(e.fromDebt){
         extra = "pagó " + e.paidByName;
       }
