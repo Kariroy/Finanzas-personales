@@ -135,7 +135,7 @@
   function fetchRemote(){
     var gen = writeGen;
     return Promise.all([
-      sb.from("groups").select("id,name,invite_code,created_by,created_at").order("created_at"),
+      sb.from("groups").select("*").order("created_at"),
       sb.from("group_members").select("id,group_id,user_id,name,created_at").order("created_at"),
       sb.from("expenses").select("*").order("date", {ascending:false}).order("created_at", {ascending:false}),
       sb.from("settlements").select("*").order("date").order("created_at"),
@@ -214,6 +214,7 @@
             name: g.name,
             inviteCode: g.invite_code,
             createdByMe: g.created_by === user.id,
+            budget: g.budget != null ? Number(g.budget) : null,
             memberIds: memberRows.filter(function(m){ return m.group_id === g.id; })
               .map(function(m){ return toLocalMember(m.id); })
           };
@@ -1693,7 +1694,9 @@
     return d.getFullYear() + "-" + (d.getMonth() < 9 ? "0" : "") + (d.getMonth() + 1);
   }
   // data: {ym: {total, sub}}; muestra hasta 12 meses seguidos (con los vacíos en cero).
-  function renderMonthChart(el, data, onPick){
+  // opts.budget: presupuesto mensual, se dibuja como una línea horizontal.
+  function renderMonthChart(el, data, onPick, opts){
+    opts = opts || {};
     var keys = Object.keys(data).sort();
     if(keys.length === 0){ el.innerHTML = '<div class="empty-state">Todavía no hay gastos.</div>'; return; }
     var last = keys[keys.length - 1] > currentYM() ? keys[keys.length - 1] : currentYM();
@@ -1708,6 +1711,7 @@
     var dual = months.some(function(m){ return (data[m] || {}).income > 0; });
     var maxV = 0;
     months.forEach(function(m){ maxV = Math.max(maxV, (data[m] || {}).total || 0, dual ? (data[m] || {}).income || 0 : 0); });
+    if(opts.budget) maxV = Math.max(maxV, opts.budget);
     var top = niceMax(maxV);
     var step = plotW / months.length;
     var gap = Math.min(10, step * 0.28);
@@ -1747,7 +1751,11 @@
     }).join("");
     el.innerHTML =
       '<div class="mc-wrap"><svg viewBox="0 0 '+W+' '+H+'" class="month-chart" role="img" aria-label="Total gastado por mes">' +
-        grid + bars + '</svg><div class="mc-tip" hidden></div></div>' +
+        grid + bars + (opts.budget ? (function(){
+          var by = y(opts.budget);
+          return '<line x1="'+padL+'" x2="'+(W - padR)+'" y1="'+by+'" y2="'+by+'" class="mc-budget"/>' +
+            '<text x="'+(padL + 4)+'" y="'+(by - 4)+'" class="mc-budget-label" text-anchor="start">Presupuesto '+moneyShort(opts.budget)+'</text>';
+        })() : '') + '</svg><div class="mc-tip" hidden></div></div>' +
       (dual ? '<div class="mc-legend"><span><i class="out"></i>Egresos</span><span><i class="in"></i>Ingresos</span></div>' : '') +
       '<p class="mc-hint">Tocá un mes para ver sus movimientos.</p>';
 
@@ -1801,6 +1809,7 @@
     openScreen(groupScreen);
   }
   document.getElementById("groupScreenBack").addEventListener("click", function(){ goBack(); });
+  document.getElementById("groupScreenEdit").addEventListener("click", function(){ openGroupEdit(currentGroupId); });
   document.getElementById("groupScreenAdd").addEventListener("click", function(){ openNewExpense(currentGroupId); });
 
   function renderGroupScreen(){
@@ -1863,7 +1872,7 @@
       st.months = [ym];
       setGroupTab("mov");
       renderGroupScreen();
-    });
+    }, {budget: groupBudget(groupId)});
   }
 
   function debtText(debtor, creditor){
@@ -1873,50 +1882,62 @@
   }
 
   // Renglón resumen: a la izquierda quién le debe a quién (y Liquidar), a la derecha lo gastado en el mes.
+  // Bloques arriba de la pantalla del grupo: Disponible y Gastado (si hay presupuesto) y el saldo con Liquidar.
+  // Sin presupuesto, queda solo lo gastado; en Personal no hay saldo.
   function renderGroupSummary(groupId, g){
     var ym = currentYM();
     var spent = sumAmounts(expensesOf(groupId).filter(function(e){ return e.date.slice(0,7) === ym; }));
-    var left = "", settle = null;
+    var budget = groupBudget(groupId);
+    var bal = null; // {label, amount, cls, text, settle}
 
-    if(!g){
-      left = '<span class="summary-balance">Solo tus gastos</span>';
-    } else if(g.memberIds.length < 2){
-      left = '<span class="summary-balance">Todavía estás solo</span>' +
-        '<span class="summary-sub">Invitá a alguien desde ⚙ Configuración</span>';
-    } else {
+    if(g && g.memberIds.length < 2){
+      bal = {text:"Todavía estás solo", sub:"Invitalo desde ✎ o ⚙ Ajustes"};
+    } else if(g){
       var balances = computeGroupBalances(groupId);
       var ids = g.memberIds;
       if(ids.length === 2){
         var a = ids[0], b = ids[1];
         var owed = Math.abs(balances[a] - balances[b]) / 2;
-        if(owed < 1){
-          left = '<span class="summary-balance">Al día</span>';
-        } else {
+        if(owed < 1) bal = {label:"Saldo", text:"Al día"};
+        else {
           var debtor = balances[a] > balances[b] ? b : a;
           var creditor = debtor === a ? b : a;
-          var cls = creditor === "me" ? "positive" : (debtor === "me" ? "negative" : "");
-          left = '<span class="summary-balance '+cls+'">'+esc(debtText(debtor, creditor))+' '+money(owed)+'</span>';
-          settle = function(){ openSettleModal(groupId, debtor, creditor, owed); };
+          bal = {label: creditor === "me" ? "Te deben" : (debtor === "me" ? "Debés" : debtText(debtor, creditor)),
+            amount:owed, cls: creditor === "me" ? "positive" : (debtor === "me" ? "negative" : ""),
+            settle:function(){ openSettleModal(groupId, debtor, creditor, owed); }};
         }
       } else {
         var line = balanceLine(groupId);
-        left = '<span class="summary-balance '+line.cls+'">'+esc(line.text)+'</span>';
+        bal = {label:"Saldo", text:line.text, cls:line.cls};
         var sorted = ids.slice().sort(function(x, y){ return (balances[y]||0) - (balances[x]||0); });
         var top = sorted[0], bottom = sorted[sorted.length - 1];
         if((balances[top]||0) >= 1 && (balances[bottom]||0) <= -1){
-          settle = function(){ openSettleModal(groupId, bottom, top, Math.min(balances[top], -balances[bottom])); };
+          bal.settle = function(){ openSettleModal(groupId, bottom, top, Math.min(balances[top], -balances[bottom])); };
         }
       }
     }
 
+    var blocks = [];
+    if(budget){
+      var left = budget - spent, pct = Math.min(100, Math.round(spent / budget * 100));
+      blocks.push('<div class="gblock"><span class="gblock-label">Disponible</span><span class="gblock-amt '+(left < 0 ? "negative" : "")+'">'+(left < 0 ? "−" : "")+money(Math.abs(left))+'</span></div>');
+      blocks.push('<div class="gblock"><span class="gblock-label">Gastado en '+esc(monthName(ym))+'</span>' +
+        '<span class="gblock-amt">'+money(spent)+' <small>/ '+money(budget)+'</small></span>' +
+        '<span class="gbar"><i class="'+(spent > budget ? "over" : "")+'" style="width:'+pct+'%"></i></span></div>');
+    } else {
+      blocks.push('<div class="gblock"><span class="gblock-label">Gastado en '+esc(monthName(ym))+'</span><span class="gblock-amt">'+money(spent)+'</span></div>');
+    }
+    if(bal){
+      blocks.push('<div class="gblock gblock-bal'+(bal.settle ? " with-btn" : "")+'"><div class="gblock-main">' +
+        (bal.label ? '<span class="gblock-label">'+esc(bal.label)+'</span>' : '') +
+        (bal.amount != null ? '<span class="gblock-amt '+(bal.cls || "")+'">'+money(bal.amount)+'</span>' : '<span class="gblock-text '+(bal.cls || "")+'">'+esc(bal.text)+'</span>') +
+        (bal.sub ? '<span class="gblock-sub">'+esc(bal.sub)+'</span>' : '') + '</div>' +
+        (bal.settle ? '<button type="button" class="gblock-btn" id="settleBtn">Liquidar</button>' : '') + '</div>');
+    }
     var el = document.getElementById("groupSummary");
-    el.innerHTML =
-      '<div class="summary-left">' + left +
-        (settle ? '<button type="button" class="link-btn" id="settleBtn">Liquidar</button>' : '') +
-      '</div>' +
-      '<div class="summary-right"><span class="summary-label">Gastado en '+esc(monthName(ym))+'</span>' +
-        '<span class="summary-amt">'+money(spent)+'</span></div>';
-    if(settle) document.getElementById("settleBtn").addEventListener("click", settle);
+    el.innerHTML = blocks.join("");
+    el.style.setProperty("--blocks", blocks.length);
+    if(bal && bal.settle) document.getElementById("settleBtn").addEventListener("click", bal.settle);
   }
 
   // ---------------- amigos: lista por persona ----------------
@@ -2266,7 +2287,29 @@
   var editingGroupId = null;
   function canDeleteGroup(g){ return !REMOTE || g.createdByMe; }
 
+  // Presupuesto mensual: el de un grupo es del grupo (lo ven todos); el de Personal, de tu cuenta.
+  function personalBudget(){
+    if(REMOTE) return (session && session.user.user_metadata && Number(session.user.user_metadata.personal_budget)) || null;
+    return state.personalBudget || null;
+  }
+  function groupBudget(groupId){
+    if(groupId === PERSONAL) return personalBudget();
+    var g = groupById(groupId);
+    return g && g.budget ? g.budget : null;
+  }
   function openGroupEdit(groupId){
+    var isPersonal = groupId === PERSONAL;
+    document.getElementById("groupEditTitle").textContent = isPersonal ? "Presupuesto de Personal" : "Editar grupo";
+    document.getElementById("groupEditNameField").hidden = isPersonal;
+    document.getElementById("groupDeleteSection").hidden = isPersonal;
+    document.getElementById("groupEditBudget").value = groupBudget(groupId) || "";
+    if(isPersonal){
+      editingGroupId = PERSONAL;
+      document.getElementById("groupEditMembers").innerHTML = "";
+      settingsModal.hidden = true;
+      groupEditModal.hidden = false;
+      return;
+    }
     var g = groupById(groupId);
     if(!g) return;
     editingGroupId = groupId;
@@ -2293,9 +2336,26 @@
   document.getElementById("groupEditCancel").addEventListener("click", function(){ groupEditModal.hidden = true; });
   groupEditModal.addEventListener("click", function(ev){ if(ev.target === groupEditModal) groupEditModal.hidden = true; });
 
+  function readBudget(input){
+    var v = parseFloat(input.value);
+    return v > 0 ? Math.round(v * 100) / 100 : null;
+  }
   document.getElementById("groupEditSave").addEventListener("click", function(){
+    var budget = readBudget(document.getElementById("groupEditBudget"));
+    if(editingGroupId === PERSONAL){
+      groupEditModal.hidden = true;
+      if(REMOTE){
+        if(session) session.user.user_metadata = Object.assign({}, session.user.user_metadata, {personal_budget:budget});
+        sb.auth.updateUser({data:{personal_budget:budget}}).then(function(r){ if(r.error) showToast("No se pudo guardar. Revisá tu conexión."); });
+      } else { state.personalBudget = budget; save(); }
+      renderAll();
+      showToast(budget ? "Presupuesto guardado" : "Sin presupuesto");
+      return;
+    }
     var g = groupById(editingGroupId);
     if(!g) return;
+    var budgetChanged = (g.budget || null) !== budget;
+    g.budget = budget;
     var name = document.getElementById("groupEditName").value.trim();
     if(!name){ showToast("Poné un nombre para el grupo"); return; }
     var memberChanges = [];
@@ -2311,6 +2371,10 @@
     persist(function(){
       var ops = [];
       if(nameChanged) ops.push(sb.from("groups").update({name:name}).eq("id", g.id));
+      if(budgetChanged) ops.push(sb.from("groups").update({budget:budget}).eq("id", g.id).then(function(r){
+        if(r.error && (/budget/.test(r.error.message || "") || r.error.code === "42501")){ showToast("Falta correr supabase/15-presupuesto.sql"); return {}; }
+        return r;
+      }));
       memberChanges.forEach(function(c){ ops.push(sb.from("group_members").update({name:c.name}).eq("id", c.id)); });
       return Promise.all(ops).then(function(res){ return res.filter(function(r){ return r.error; })[0]; });
     }).then(function(ok){ if(ok) showToast("Grupo actualizado"); });
@@ -2759,6 +2823,37 @@
     state.groups.push(g);
     save();
     settingsModal.hidden = true;
+    populateFormSelects();
+    renderAll();
+    showToast("Grupo creado");
+  });
+  var newGroupModal = document.getElementById("newGroupModal");
+  document.getElementById("newGroupOpenBtn").addEventListener("click", function(){
+    ["ngName", "ngOther", "ngBudget"].forEach(function(id){ document.getElementById(id).value = ""; });
+    newGroupModal.hidden = false;
+    setTimeout(function(){ try{ document.getElementById("ngName").focus(); }catch(e){} }, 40);
+  });
+  document.getElementById("ngCancel").addEventListener("click", function(){ newGroupModal.hidden = true; });
+  newGroupModal.addEventListener("click", function(ev){ if(ev.target === newGroupModal) newGroupModal.hidden = true; });
+  document.getElementById("ngCreate").addEventListener("click", function(){
+    var name = document.getElementById("ngName").value.trim();
+    var other = document.getElementById("ngOther").value.trim();
+    var budget = readBudget(document.getElementById("ngBudget"));
+    if(!name){ showToast("Poné un nombre para el grupo"); document.getElementById("ngName").focus(); return; }
+    newGroupModal.hidden = true;
+    if(REMOTE){
+      sb.rpc("create_group", {group_name:name, my_name:memberName("me"), other_name:other || null}).then(function(r){
+        if(r.error) throw r.error;
+        if(budget && r.data) return sb.from("groups").update({budget:budget}).eq("id", r.data);
+      }).then(function(){ showToast("Grupo creado"); return refresh(); }).catch(function(err){
+        console.error(err); showToast("No se pudo crear el grupo. Probá de nuevo.");
+      });
+      return;
+    }
+    var g = {id:uid(), name:name, memberIds:["me"], budget:budget};
+    if(other){ var m = {id:uid(), name:other}; state.members.push(m); g.memberIds.push(m.id); }
+    state.groups.push(g);
+    save();
     populateFormSelects();
     renderAll();
     showToast("Grupo creado");

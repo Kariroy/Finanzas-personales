@@ -84,6 +84,7 @@
     <!-- GRUPOS: lista con resumen del mes -->
     <section class="panel" id="panel-grupos">
       <div class="overview" id="overview"></div>
+      <button type="button" class="btn-ghost new-group-btn" id="newGroupOpenBtn">＋ Nuevo grupo</button>
       <div class="group-list" id="groupList"></div>
     </section>
 
@@ -154,19 +155,47 @@
   <!-- Editar grupo -->
   <div class="modal-backdrop" id="groupEditModal" hidden>
     <div class="modal-sheet scrollable">
-      <h3>Editar grupo</h3>
-      <div class="field">
+      <h3 id="groupEditTitle">Editar grupo</h3>
+      <div class="field" id="groupEditNameField">
         <label for="groupEditName">Nombre del grupo</label>
         <input type="text" id="groupEditName" maxlength="60">
       </div>
       <div id="groupEditMembers"></div>
+      <div class="field">
+        <label for="groupEditBudget">Presupuesto mensual (opcional)</label>
+        <input type="number" id="groupEditBudget" placeholder="Sin presupuesto" step="0.01" min="0" inputmode="decimal">
+        <p class="hint">Lo que piensan gastar por mes. Vacío = sin presupuesto.</p>
+      </div>
       <div class="modal-actions">
         <button class="btn-ghost" id="groupEditCancel" type="button">Cancelar</button>
         <button class="btn-primary" id="groupEditSave" type="button">Guardar</button>
       </div>
-      <div class="settings-section">
+      <div class="settings-section" id="groupDeleteSection">
         <button class="btn-danger" id="groupDeleteBtn" type="button">Eliminar grupo</button>
         <p class="hint" id="groupDeleteHint"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Nuevo grupo -->
+  <div class="modal-backdrop" id="newGroupModal" hidden>
+    <div class="modal-sheet scrollable">
+      <h3>Nuevo grupo</h3>
+      <div class="field">
+        <label for="ngName">Nombre del grupo</label>
+        <input type="text" id="ngName" maxlength="60" placeholder="ej: Casa, Viaje">
+      </div>
+      <div class="field">
+        <label for="ngOther">Con quién (opcional)</label>
+        <input type="text" id="ngOther" maxlength="40" placeholder="ej: Ana">
+      </div>
+      <div class="field">
+        <label for="ngBudget">Presupuesto mensual (opcional)</label>
+        <input type="number" id="ngBudget" placeholder="Sin presupuesto" step="0.01" min="0" inputmode="decimal">
+      </div>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="ngCancel" type="button">Cancelar</button>
+        <button class="btn-primary" id="ngCreate" type="button">Crear grupo</button>
       </div>
     </div>
   </div>
@@ -187,14 +216,15 @@
       </div>
       <div class="screen-head">
         <div class="group-avatar" id="groupScreenAvatar"></div>
-        <div>
+        <div class="screen-head-main">
           <h2 class="screen-title" id="groupScreenTitle"></h2>
           <div class="screen-sub" id="groupScreenKind"></div>
         </div>
+        <button type="button" class="icon-btn" id="groupScreenEdit" aria-label="Editar grupo" title="Editar">✎</button>
       </div>
 
-      <!-- saldo + gastado en el mes, en un renglón -->
-      <div class="group-summary" id="groupSummary"></div>
+      <!-- bloques: disponible, gastado del mes (/ presupuesto) y saldo con Liquidar -->
+      <div class="group-blocks" id="groupSummary"></div>
 
       <div class="tabbed">
       <div class="segmented tabs-seg" id="groupTabs" role="tablist">
