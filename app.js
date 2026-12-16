@@ -1471,12 +1471,17 @@
     var ym = currentYM();
     function inMonth(e){ return e.date.slice(0,7) === ym; }
 
+    // Arriba los individuales (Personal y los grupos donde estás solo); después, bajo una raya, los compartidos.
     var cards = [groupCardHTML(PERSONAL, "Personal", sumAmounts(expensesOf(PERSONAL).filter(inMonth)), null)];
+    var shared = [];
     var totalNet = 0, withOthers = 0;
     state.groups.forEach(function(g){
-      if(g.memberIds.length > 1){ totalNet += myNet(g.id); withOthers++; }
-      cards.push(groupCardHTML(g.id, g.name, sumAmounts(expensesOf(g.id).filter(inMonth)), balanceLine(g.id)));
+      var html = groupCardHTML(g.id, g.name, sumAmounts(expensesOf(g.id).filter(inMonth)), g.memberIds.length > 1 ? balanceLine(g.id) : null);
+      if(g.memberIds.length > 1){ totalNet += myNet(g.id); withOthers++; shared.push(html); }
+      else cards.push(html);
     });
+    if(shared.length) cards.push('<div class="group-divider"><span>Grupos compartidos</span></div>');
+    cards = cards.concat(shared);
     if(state.groups.length === 0){
       cards.push('<button type="button" class="group-card group-card-empty" id="emptyGroupCta">' +
         '<div class="group-avatar ghost">＋</div>' +
@@ -1934,9 +1939,8 @@
     var budget = groupBudget(groupId);
     var bal = null; // {label, amount, cls, text, settle}
 
-    if(g && g.memberIds.length < 2){
-      bal = {text:"Todavía estás solo", sub:"Invitalo desde ✎ o ⚙ Ajustes"};
-    } else if(g){
+    // Grupo individual (solo vos): como Personal, sin bloque de saldo.
+    if(g && g.memberIds.length > 1){
       var balances = computeGroupBalances(groupId);
       var ids = g.memberIds;
       if(ids.length === 2){

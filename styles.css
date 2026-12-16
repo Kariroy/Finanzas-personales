@@ -1321,3 +1321,6 @@ body[data-entry] main{ padding-bottom:calc(56px + env(safe-area-inset-bottom, 0p
 .group-blocks .gblock-label{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:0.72rem; }
 .group-blocks .gblock-amt, .group-blocks .gblock-amt.nowrap{ font-size:0.98rem; letter-spacing:-0.02em; white-space:nowrap; }
 .group-blocks .gblock-amt small{ font-size:0.7rem; }
+/* lista de grupos: raya que separa los individuales de los compartidos */
+.group-divider{ display:flex; align-items:center; gap:10px; margin:10px 2px 2px; color:var(--ink-soft); font-size:0.74rem; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; }
+.group-divider::before, .group-divider::after{ content:""; flex:1; height:1px; background:var(--border); }
