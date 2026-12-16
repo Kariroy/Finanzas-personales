@@ -2981,28 +2981,27 @@
     if(free > card.offsetHeight) card.style.minHeight = free + "px";
   }
   window.addEventListener("resize", function(){ sizeRegistro(); });
+  // Al volver al formulario (deslizando para abajo), «Cargados hoy» se vuelve a plegar.
+  (function(){
+    var wasDown = false;
+    window.addEventListener("scroll", function(){
+      var today = document.querySelector("#todaySection .today-toggle");
+      if(currentTab !== "nuevo" || !today || !today.open) { wasDown = false; return; }
+      if(window.scrollY > 40) wasDown = true;
+      else if(wasDown && window.scrollY < 5){ wasDown = false; today.open = false; }
+    }, {passive:true});
+  })();
   window.addEventListener("load", function(){ sizeRegistro(); });
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ sizeRegistro(); });
-  // «Cargados hoy» abre como hoja justo encima de su flechita (que queda a la vista para cerrarla).
-  (function(){
-    var today = document.querySelector("#todaySection .today-toggle");
-    if(!today) return;
-    today.addEventListener("toggle", function(){
-      if(!today.open) return;
-      var sum = today.querySelector("summary");
-      today.querySelector(".card").style.bottom = (window.innerHeight - sum.getBoundingClientRect().top + 6) + "px";
-    });
-  })();
   paintEntryBg();
   // Deslizar el dedo a los costados en "Nuevo gasto" pasa a Ingreso / Deudas (en el orden de las pestañas).
   // Deslizar para arriba abre «Cargados hoy» (y para abajo lo cierra).
   (function(){
     var panel = document.getElementById("panel-nuevo");
-    var x0 = null, y0 = 0, t0 = 0, startInList = false;
+    var x0 = null, y0 = 0, t0 = 0;
     panel.addEventListener("touchstart", function(ev){
       if(ev.touches.length !== 1){ x0 = null; return; }
       x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY; t0 = Date.now();
-      startInList = !!(ev.target.closest && ev.target.closest("#todaySection .card"));
     }, {passive:true});
     panel.addEventListener("touchend", function(ev){
       if(x0 === null) return;
@@ -3011,11 +3010,8 @@
       if(Date.now() - t0 > 800) return;
       if(Math.abs(dy) >= 60 && Math.abs(dy) > Math.abs(dx) * 1.5 && entryMode === "gasto"){
         var today = document.querySelector("#todaySection .today-toggle");
-        if(dy < 0 && !today.open) today.open = true;
-        else if(dy > 0 && today.open){
-          var list = today.querySelector(".card");
-          if(!(startInList && list.scrollTop > 0)) today.open = false;
-        }
+        if(dy < 0 && !today.open){ today.open = true; setTimeout(function(){ today.scrollIntoView({behavior:"smooth", block:"start"}); }, 30); }
+        else if(dy > 0 && today.open && window.scrollY < 10) today.open = false;
         return;
       }
       if(Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
