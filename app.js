@@ -1439,6 +1439,7 @@
     return parts.join(" · ");
   }
   // opts.split: en un grupo, entre cuántos se divide (el pie muestra la parte de cada uno).
+  // opts.paid: en el Resumen, el pie muestra también cuánto pagaste completo (fila.paid).
   function renderMovTable(el, tid, rows, rerender, opts){
     opts = opts || {};
     var st = tableState(tid);
@@ -1488,10 +1489,17 @@
         th("fecha", "Fecha", !!st.months) + th("cat", "Categoría", !!st.cats) + th("total", "Total", !!st.sort, "num") +
       '</tr></thead><tbody>' +
       (body || '<tr><td colspan="3" class="empty-state">Nada coincide con el filtro.</td></tr>') +
-      '</tbody><tfoot><tr><td'+(opts.split > 1 ? '' : ' colspan="2"')+'>'+gastos.length+' gasto'+(gastos.length === 1 ? "" : "s") +
-        (filtered ? ' · <button type="button" class="link-btn" data-clear>Quitar filtros</button>' : '') + '</td>' +
-        (opts.split > 1 ? '<td class="num"><div class="c-amt">'+money(total / opts.split)+'</div><div class="c-status">'+(opts.split === 2 ? "la mitad" : "c/u")+'</div></td>' : '') +
-      '<td class="num"><div class="c-amt">'+money(total)+'</div><div class="c-status">total</div></td></tr></tfoot></table>';
+      '</tbody><tfoot>' + (function(){
+        var count = gastos.length+' gasto'+(gastos.length === 1 ? "" : "s") +
+          (filtered ? ' · <button type="button" class="link-btn" data-clear>Quitar filtros</button>' : '');
+        var extra = opts.split > 1 ? {v: total / opts.split, label: opts.split === 2 ? "la mitad" : "c/u"}
+          : opts.paid ? {v: gastos.reduce(function(sum, r){ return sum + (r.paid || 0); }, 0), label: "pagaste"} : null;
+        var totalCell = '<td class="num"><div class="c-amt">'+money(total)+'</div><div class="c-status">'+(opts.paid ? "tu parte" : "total")+'</div></td>';
+        // Con un monto extra (mitad o pagaste), va en una segunda fila para no achicar las columnas.
+        if(!extra) return '<tr><td colspan="2">'+count+'</td>'+totalCell+'</tr>';
+        return '<tr><td colspan="3">'+count+'</td></tr>' +
+          '<tr class="foot-amounts"><td colspan="2" class="num"><div class="c-amt">'+money(extra.v)+'</div><div class="c-status">'+extra.label+'</div></td>'+totalCell+'</tr>';
+      })() + '</tfoot></table>';
 
     el.querySelectorAll(".th-btn").forEach(function(btn){
       btn.addEventListener("click", function(){ openFilterPop(btn, tid, btn.getAttribute("data-col"), rows, rerender); });
@@ -2468,9 +2476,10 @@
       var g2 = e.scope === "compartido" ? groupById(e.groupId) : null;
       return {id:e.id, date:e.date, catId:e.categoryId, title:e.description || "", extra:extra, amount:x.amount,
         payer: e.paidBy === "me" ? "Vos" : (e.fromDebt ? e.paidByName : memberName(e.paidBy)),
-        author: e.authorName || "Vos", group: g2 ? g2.name : "Personal"};
+        author: e.authorName || "Vos", group: g2 ? g2.name : "Personal",
+        paid: e.paidBy === "me" && !e.fromDebt ? e.amount : 0};
     });
-    renderMovTable(document.getElementById("myMovements"), "mine", rows, renderMyOverview);
+    renderMovTable(document.getElementById("myMovements"), "mine", rows, renderMyOverview, {paid:true});
 
     // Resumen mensual
     var months = {};
