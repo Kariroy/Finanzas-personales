@@ -1608,7 +1608,8 @@
         var totalCell = '<td class="num"><div class="c-amt">'+money(total)+'</div><div class="c-status">total</div></td>';
         if(opts.paid){
           var paid = gastos.reduce(function(sum, r){ return sum + (r.paid || 0); }, 0);
-          return '<tr><td colspan="2">'+count+'</td><td class="num"><div class="c-amt">'+money(paid)+'</div></td><td class="num"><div class="c-amt">'+money(total)+'</div></td></tr>';
+          return '<tr><td colspan="2">'+count+'</td><td class="num"><div class="c-amt">'+money(paid)+'</div></td><td class="num"><div class="c-amt">'+money(total)+'</div></td></tr>' +
+            (ingresos.length ? '<tr class="foot-amounts"><td colspan="3" class="num"><div class="c-status income">ingresos</div></td><td class="num"><div class="c-amt income">+'+money(totalIn)+'</div></td></tr>' : '');
         }
         var extra = opts.split > 1 ? {v: total / opts.split, label: opts.split === 2 ? "la mitad" : "c/u"}
           : ingresos.length ? {v: totalIn, label: "ingresos", cls: " income"} : null;
@@ -2731,6 +2732,13 @@
         author: e.authorName || "Vos", group: g2 ? g2.name : "Personal",
         paid: e.paidBy === "me" && !e.fromDebt ? e.amount : 0};
     });
+    // Ingresos (con finanzas activada): en azul, con el filtro Tipo.
+    var incomes = incomeRows();
+    if(incomes.length){
+      rows.forEach(function(r){ r.type = "Egreso"; });
+      incomes.forEach(function(r){ r.group = "Personal"; r.payer = "Vos"; r.author = "Vos"; });
+      rows = rows.concat(incomes);
+    }
     renderMovTable(document.getElementById("myMovements"), "mine", rows, renderMyOverview, {paid:true});
 
     // Resumen mensual
@@ -2740,6 +2748,11 @@
       if(!months[k]) months[k] = {total:0, personal:0, groups:0};
       months[k].total += x.amount;
       if(x.personal) months[k].personal += x.amount; else months[k].groups += x.amount;
+    });
+    incomes.forEach(function(r){
+      var k = r.date.slice(0,7);
+      if(!months[k]) months[k] = {total:0, personal:0, groups:0};
+      months[k].income = (months[k].income || 0) + r.amount;
     });
     Object.keys(months).forEach(function(k){
       months[k].sub = "Personal " + money(months[k].personal) + " · Grupos " + money(months[k].groups);
