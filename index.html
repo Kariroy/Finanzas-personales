@@ -328,7 +328,15 @@
           <div class="field">
             <label id="categoriaLabel">Categoría</label>
             <select id="categoria" hidden></select>
-            <div class="cat-chips" id="catChips" role="radiogroup" aria-labelledby="categoriaLabel"></div>
+            <div class="cat-combo" id="catCombo">
+              <button type="button" class="cat-combo-btn" id="catComboBtn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="categoriaLabel">
+                <span class="c-dot" id="catComboDot"></span><span class="cat-combo-text" id="catComboText"></span><span class="cat-combo-caret" aria-hidden="true">▾</span>
+              </button>
+              <div class="cat-combo-pop" id="catComboPop" hidden>
+                <input type="search" id="catComboSearch" placeholder="Buscar categoría…" autocomplete="off" aria-label="Buscar categoría">
+                <div class="cat-combo-list" id="catComboList" role="listbox" aria-labelledby="categoriaLabel"></div>
+              </div>
+            </div>
           </div>
 
           <div class="row-2 keep-2" id="finPayRow" hidden>

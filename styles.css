@@ -1173,3 +1173,28 @@ input[type="date"]::-webkit-date-and-time-value{ text-align:left; margin:0; }
 .mov-table.with-paid .c-amt{ font-size:0.86rem; }
 .mov-table.with-paid th .th-btn, .mov-table.with-paid th.th-plain{ font-size:0.62rem; letter-spacing:0.03em; }
 .mov-table.with-paid .th-btn, .mov-table.with-paid th.th-plain{ white-space:normal; text-align:right; line-height:1.15; }
+
+/* categoría: desplegable con buscador */
+.cat-combo{ position:relative; }
+.cat-combo-btn{
+  width:100%; display:flex; align-items:center; gap:8px; text-align:left;
+  font-family:inherit; font-size:0.95rem; color:var(--ink);
+  background:var(--surface-2); border:1px solid var(--border); border-radius:9px; padding:10px 12px; cursor:pointer;
+}
+.cat-combo-text{ flex:1; }
+.cat-combo-caret{ color:var(--ink-soft); }
+.cat-combo-pop{
+  position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:30;
+  background:var(--surface); border:1px solid var(--border); border-radius:12px;
+  box-shadow:0 12px 30px -10px rgba(0,0,0,0.35); padding:8px;
+}
+.cat-combo-pop input{ font-size:16px; margin-bottom:6px; }
+.cat-combo-list{ max-height:240px; overflow-y:auto; display:flex; flex-direction:column; }
+.cat-combo-item{
+  display:flex; align-items:center; gap:8px; width:100%; text-align:left;
+  font-family:inherit; font-size:0.95rem; color:var(--ink);
+  background:none; border:none; border-radius:8px; padding:10px 8px; cursor:pointer;
+}
+.cat-combo-item:hover, .cat-combo-item.active{ background:var(--surface-2); }
+.cat-combo-item.active{ font-weight:600; }
+.cat-combo-empty{ color:var(--ink-soft); padding:10px 8px; font-size:0.9rem; }

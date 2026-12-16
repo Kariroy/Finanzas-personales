@@ -636,19 +636,57 @@
 
   // ---------------- form: populate selects ----------------
   var categoriaSel = document.getElementById("categoria");
-  // Categorías como botones: el <select> queda oculto y guarda el valor elegido.
-  var catChips = document.getElementById("catChips");
+  // Categoría: desplegable con buscador. El <select> queda oculto y guarda el valor elegido.
+  var catComboBtn = document.getElementById("catComboBtn");
+  var catComboPop = document.getElementById("catComboPop");
+  var catComboSearch = document.getElementById("catComboSearch");
+  var catComboList = document.getElementById("catComboList");
+  function plainText(t){ return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
   function renderCatChips(){
-    catChips.innerHTML = Array.prototype.map.call(categoriaSel.options, function(o){
+    var o = categoriaSel.options[categoriaSel.selectedIndex];
+    document.getElementById("catComboText").textContent = o ? o.textContent : "Elegí una categoría";
+    document.getElementById("catComboDot").style.background = o ? categoryColorVar(o.value) : "transparent";
+  }
+  function catMatches(){
+    var q = plainText(catComboSearch.value.trim());
+    return Array.prototype.filter.call(categoriaSel.options, function(o){ return !q || plainText(o.textContent).indexOf(q) !== -1; });
+  }
+  function renderCatList(){
+    var list = catMatches();
+    catComboList.innerHTML = list.length === 0 ? '<div class="cat-combo-empty">Sin resultados</div>' : list.map(function(o){
       var on = o.value === categoriaSel.value;
-      return '<button type="button" class="cat-chip'+(on ? ' active' : '')+'" role="radio" aria-checked="'+on+'" data-id="'+esc(o.value)+'">'+esc(o.textContent)+'</button>';
+      return '<button type="button" class="cat-combo-item'+(on ? ' active' : '')+'" role="option" aria-selected="'+on+'" data-id="'+esc(o.value)+'">' +
+        '<span class="c-dot" style="background:'+categoryColorVar(o.value)+'"></span>'+esc(o.textContent)+'</button>';
     }).join("");
   }
-  catChips.addEventListener("click", function(ev){
-    var b = ev.target.closest(".cat-chip");
-    if(!b) return;
-    categoriaSel.value = b.getAttribute("data-id");
+  function openCatCombo(){
+    catComboSearch.value = "";
+    renderCatList();
+    catComboPop.hidden = false;
+    catComboBtn.setAttribute("aria-expanded", "true");
+    try{ catComboSearch.focus({preventScroll:true}); }catch(e){}
+  }
+  function closeCatCombo(){
+    catComboPop.hidden = true;
+    catComboBtn.setAttribute("aria-expanded", "false");
+  }
+  function pickCat(id){
+    categoriaSel.value = id;
     renderCatChips();
+    closeCatCombo();
+  }
+  catComboBtn.addEventListener("click", function(){ if(catComboPop.hidden) openCatCombo(); else closeCatCombo(); });
+  catComboSearch.addEventListener("input", renderCatList);
+  catComboSearch.addEventListener("keydown", function(ev){
+    if(ev.key === "Enter"){ ev.preventDefault(); var first = catMatches()[0]; if(first) pickCat(first.value); }
+    else if(ev.key === "Escape"){ closeCatCombo(); catComboBtn.focus(); }
+  });
+  catComboList.addEventListener("click", function(ev){
+    var b = ev.target.closest(".cat-combo-item");
+    if(b) pickCat(b.getAttribute("data-id"));
+  });
+  document.addEventListener("click", function(ev){
+    if(!catComboPop.hidden && !ev.target.closest("#catCombo")) closeCatCombo();
   });
   var descripcionInput = document.getElementById("descripcion");
   var withSelect = document.getElementById("withSelect");
