@@ -1691,10 +1691,10 @@
         el.querySelectorAll(".mc-bar").forEach(function(o){ o.classList.toggle("dim", o !== g); });
       }
       function hide(){ tip.hidden = true; el.querySelectorAll(".mc-bar").forEach(function(o){ o.classList.remove("dim"); }); }
-      g.addEventListener("mouseenter", show);
-      g.addEventListener("focus", show);
-      g.addEventListener("mouseleave", hide);
-      g.addEventListener("blur", hide);
+      // La burbujita solo con mouse: en el celular, si el primer toque cambia lo que se ve,
+      // iPhone no manda el clic (hay que tocar dos veces). Un toque va directo al mes.
+      g.addEventListener("pointerenter", function(ev){ if(ev.pointerType === "mouse") show(); });
+      g.addEventListener("pointerleave", function(ev){ if(ev.pointerType === "mouse") hide(); });
       g.addEventListener("click", function(){ if(d && d.total) onPick(m); });
       g.addEventListener("keydown", function(ev){ if((ev.key === "Enter" || ev.key === " ") && d && d.total){ ev.preventDefault(); onPick(m); } });
     });
