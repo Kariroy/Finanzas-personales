@@ -1965,7 +1965,7 @@
     if(budget){
       var left = budget - spent;
       blocks.push('<div class="gblock"><span class="gblock-label">Disponible</span><span class="gblock-amt '+(left < 0 ? "negative" : "")+'">'+(left < 0 ? "−" : "")+money(Math.abs(left))+'</span></div>');
-      blocks.push('<div class="gblock"><span class="gblock-label">Gastado en '+esc(monthName(ym))+'</span>' +
+      blocks.push('<div class="gblock"><span class="gblock-label">Gastado '+esc(MONTHS_ABBR[Number(ym.slice(5)) - 1])+'</span>' +
         '<span class="gblock-amt nowrap">'+money(spent)+' <small>/ '+money(budget)+'</small></span></div>');
     } else {
       blocks.push('<div class="gblock"><span class="gblock-label">Gastado en '+esc(monthName(ym))+'</span><span class="gblock-amt">'+money(spent)+'</span></div>');

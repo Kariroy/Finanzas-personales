@@ -1315,3 +1315,9 @@ body[data-entry] main{ padding-bottom:calc(56px + env(safe-area-inset-bottom, 0p
 .cat-pill button{ border:none; background:none; color:var(--ink-soft); font-size:1.1rem; line-height:1; padding:4px 6px; cursor:pointer; }
 .cat-add{ display:flex; gap:8px; margin-top:8px; }
 .cat-add input{ flex:1; font-size:16px; }
+
+/* bloques del grupo prolijos: títulos en una línea a la misma altura y números del mismo tamaño */
+.group-blocks .gblock, .group-blocks .gblock-bal .gblock-main{ justify-content:flex-start; }
+.group-blocks .gblock-label{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:0.72rem; }
+.group-blocks .gblock-amt, .group-blocks .gblock-amt.nowrap{ font-size:0.98rem; letter-spacing:-0.02em; white-space:nowrap; }
+.group-blocks .gblock-amt small{ font-size:0.7rem; }
