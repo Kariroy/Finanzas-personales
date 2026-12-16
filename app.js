@@ -2925,6 +2925,7 @@
     }
     authScreen.hidden = true;
     document.getElementById("modeNote").style.display = "none"; // con sesión no hace falta el aviso
+    requestAnimationFrame(sizeRegistro);
     refresh().then(joinFromLinkIfPending).then(focusAmount);
     startRealtime();
   }
@@ -2965,16 +2966,43 @@
   function paintEntryBg(){
     if(currentTab === "nuevo") document.body.setAttribute("data-entry", entryMode);
     else document.body.removeAttribute("data-entry");
+    sizeRegistro();
   }
+  // El bloque de Registro llena justo lo que queda entre arriba y el menú (sin scroll ni rebote).
+  function sizeRegistro(){
+    if(currentTab !== "nuevo") return;
+    var card = document.querySelector(entryMode === "ingreso" ? "#newIncomeSlot > .card" : "#newExpenseSlot > .card");
+    if(!card || card.offsetParent === null) return;
+    card.style.minHeight = "";
+    var tabbar = document.querySelector("nav.tabbar");
+    var today = document.getElementById("todaySection");
+    var below = (tabbar ? tabbar.offsetHeight : 0) + (today && !today.hidden ? today.offsetHeight + 10 : 0) + 14;
+    var free = window.innerHeight - (card.getBoundingClientRect().top + window.scrollY) - below;
+    if(free > card.offsetHeight) card.style.minHeight = free + "px";
+  }
+  window.addEventListener("resize", function(){ sizeRegistro(); });
+  window.addEventListener("load", function(){ sizeRegistro(); });
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ sizeRegistro(); });
+  // «Cargados hoy» abre como hoja justo encima de su flechita (que queda a la vista para cerrarla).
+  (function(){
+    var today = document.querySelector("#todaySection .today-toggle");
+    if(!today) return;
+    today.addEventListener("toggle", function(){
+      if(!today.open) return;
+      var sum = today.querySelector("summary");
+      today.querySelector(".card").style.bottom = (window.innerHeight - sum.getBoundingClientRect().top + 6) + "px";
+    });
+  })();
   paintEntryBg();
   // Deslizar el dedo a los costados en "Nuevo gasto" pasa a Ingreso / Deudas (en el orden de las pestañas).
   // Deslizar para arriba abre «Cargados hoy» (y para abajo lo cierra).
   (function(){
     var panel = document.getElementById("panel-nuevo");
-    var x0 = null, y0 = 0, t0 = 0;
+    var x0 = null, y0 = 0, t0 = 0, startInList = false;
     panel.addEventListener("touchstart", function(ev){
       if(ev.touches.length !== 1){ x0 = null; return; }
       x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY; t0 = Date.now();
+      startInList = !!(ev.target.closest && ev.target.closest("#todaySection .card"));
     }, {passive:true});
     panel.addEventListener("touchend", function(ev){
       if(x0 === null) return;
@@ -2983,8 +3011,11 @@
       if(Date.now() - t0 > 800) return;
       if(Math.abs(dy) >= 60 && Math.abs(dy) > Math.abs(dx) * 1.5 && entryMode === "gasto"){
         var today = document.querySelector("#todaySection .today-toggle");
-        if(dy < 0 && !today.open){ today.open = true; setTimeout(function(){ today.scrollIntoView({behavior:"smooth", block:"start"}); }, 30); }
-        else if(dy > 0 && today.open && window.scrollY < 10) today.open = false;
+        if(dy < 0 && !today.open) today.open = true;
+        else if(dy > 0 && today.open){
+          var list = today.querySelector(".card");
+          if(!(startInList && list.scrollTop > 0)) today.open = false;
+        }
         return;
       }
       if(Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
@@ -3008,6 +3039,7 @@
 
   function renderAll(){
     renderTodayList();
+    requestAnimationFrame(sizeRegistro);
     renderGroupList();
     if(isScreenOpen(groupScreen)) renderGroupScreen();
     renderDebts();

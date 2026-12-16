@@ -1226,8 +1226,6 @@ body[data-entry] .today-toggle > summary{ color:rgba(255,255,255,0.8); }
 
 /* El formulario ocupa casi toda la pantalla (más lugar para deslizar), con Guardar abajo */
 #panel-nuevo #newExpenseSlot > .card, #panel-nuevo #newIncomeSlot > .card{
-  min-height:calc(100vh - 250px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-  min-height:calc(100dvh - 250px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   display:flex; flex-direction:column;
 }
 #panel-nuevo #newExpenseSlot > .card > .form-grid, #panel-nuevo #newIncomeSlot > .card > .form-grid{
@@ -1240,3 +1238,51 @@ body[data-entry] .today-toggle > summary{ color:rgba(255,255,255,0.8); }
 .today-toggle > summary::after{ content:none; }
 .today-arrow{ font-size:1.3rem; line-height:1; transition:transform .15s; }
 .today-toggle[open] .today-arrow{ transform:rotate(180deg); }
+
+/* ---------- Registro: quieto, sin barra de scroll ---------- */
+html, body{ scrollbar-width:none; }
+::-webkit-scrollbar{ width:0; height:0; display:none; }
+body[data-entry]{ overscroll-behavior:none; }
+
+/* Egreso / Ingreso como pestañas pegadas arriba del bloque */
+#panel-nuevo .entry-switch{ display:flex; gap:4px; align-items:stretch; }
+#panel-nuevo .es-btn{
+  flex:1; opacity:1; font-size:1rem; font-weight:600; letter-spacing:0;
+  padding:12px 8px; border-radius:14px 14px 0 0;
+  background:rgba(255,255,255,0.14); color:rgba(255,255,255,0.85);
+}
+#panel-nuevo .es-btn.active{ background:var(--surface); color:var(--ink); font-size:1rem; font-weight:700; }
+#panel-nuevo #newExpenseSlot > .card, #panel-nuevo #newIncomeSlot > .card{
+  margin-top:0; border-top-left-radius:0; border-top-right-radius:0;
+}
+/* en Registro no hay botón flotante: solo el lugar del menú de abajo */
+body[data-entry] main{ padding-bottom:calc(64px + env(safe-area-inset-bottom, 0px)); }
+
+/* «Cargados hoy»: hoja que sube desde abajo, sin estirar la página */
+#todaySection .today-toggle{ margin-top:10px; }
+#todaySection .today-toggle[open] > .card{
+  position:fixed; left:12px; right:12px; z-index:40;
+  /* por encima del menú y de la flechita, que queda a la vista para cerrarla */
+  bottom:calc(112px + env(safe-area-inset-bottom, 0px));
+  max-height:58vh; overflow-y:auto; overscroll-behavior:contain;
+  box-shadow:0 -10px 30px -10px rgba(0,0,0,0.45);
+  animation:sheetUp .18s ease-out;
+}
+@keyframes sheetUp{ from{ transform:translateY(30px); opacity:.5; } to{ transform:none; opacity:1; } }
+/* Pantallas bajas (iPhone SE y similares): menos espacio entre campos para que entre sin scroll */
+@media (max-height:720px){
+  body[data-entry] main{ padding-top:calc(8px + env(safe-area-inset-top, 0px)); }
+  #panel-nuevo .es-btn{ padding:9px 8px; }
+  #panel-nuevo .card{ padding-top:12px; padding-bottom:12px; }
+  #panel-nuevo .form-grid{ gap:8px; }
+  #panel-nuevo .field label, #panel-nuevo .field > label{ margin-bottom:3px; }
+  #panel-nuevo .amount-field input{ padding:8px 12px; font-size:1.4rem; }
+  #panel-nuevo .desc-field input{ padding-top:9px; padding-bottom:9px; }
+  #panel-nuevo #splitSummaryRow{ padding-top:8px; padding-bottom:8px; }
+  #todaySection .today-toggle{ margin-top:4px; }
+  #todaySection .today-toggle > summary{ padding:4px 0; }
+}
+/* Registro: pestañas pegadas al bloque y solo el lugar justo para el menú */
+#panel-nuevo{ gap:0; row-gap:0; }
+#panel-nuevo #newExpenseSlot, #panel-nuevo #newIncomeSlot{ margin-top:0; }
+body[data-entry] main{ padding-bottom:calc(56px + env(safe-area-inset-bottom, 0px)); }
