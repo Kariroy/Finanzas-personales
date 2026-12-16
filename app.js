@@ -1963,11 +1963,10 @@
 
     var blocks = [];
     if(budget){
-      var left = budget - spent, pct = Math.min(100, Math.round(spent / budget * 100));
+      var left = budget - spent;
       blocks.push('<div class="gblock"><span class="gblock-label">Disponible</span><span class="gblock-amt '+(left < 0 ? "negative" : "")+'">'+(left < 0 ? "−" : "")+money(Math.abs(left))+'</span></div>');
       blocks.push('<div class="gblock"><span class="gblock-label">Gastado en '+esc(monthName(ym))+'</span>' +
-        '<span class="gblock-amt">'+money(spent)+' <small>/ '+money(budget)+'</small></span>' +
-        '<span class="gbar"><i class="'+(spent > budget ? "over" : "")+'" style="width:'+pct+'%"></i></span></div>');
+        '<span class="gblock-amt nowrap">'+money(spent)+' <small>/ '+money(budget)+'</small></span></div>');
     } else {
       blocks.push('<div class="gblock"><span class="gblock-label">Gastado en '+esc(monthName(ym))+'</span><span class="gblock-amt">'+money(spent)+'</span></div>');
     }
@@ -1980,7 +1979,12 @@
     }
     var el = document.getElementById("groupSummary");
     el.innerHTML = blocks.join("");
-    el.style.setProperty("--blocks", blocks.length);
+    // el bloque del saldo con Liquidar a la derecha va un poco más ancho
+    // anchos según lo que tiene cada bloque: Disponible es corto; Gastado con presupuesto y el saldo con Liquidar, más largos
+    var widths = [];
+    if(budget) widths.push(0.8, 1.3); else widths.push(1);
+    if(bal) widths.push(bal.settle ? 1.4 : 1);
+    el.style.gridTemplateColumns = widths.map(function(w){ return "minmax(0," + w + "fr)"; }).join(" ");
     if(bal && bal.settle) document.getElementById("settleBtn").addEventListener("click", bal.settle);
   }
 
