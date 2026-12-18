@@ -89,12 +89,13 @@ Con `config.js` vacío la app funciona en **modo local**: los datos quedan solo 
 La carpeta `planes/` es otra app, independiente de la de gastos: un **planificador de tareas
 en forma de ramas**. Portafolios (pestañas, ej. Trabajo / Personal) → programas → proyectos → tareas; cada tarea es una card en un lienzo
 (**Mapa**), y las dependencias marcan qué está desbloqueado, bloqueado, en curso o en pausa.
-La vista **Lista** (la que abre al entrar) son las tareas del día: se anotan sueltas o se traen de los
+La vista **Lista** son las tareas del día: se anotan sueltas o se traen de los
 proyectos (con ☀ desde el mapa o buscando al escribir), se ordenan arrastrando y «✓ Hechas» muestra
 lo completado por día.
 La vista **Rutinas** es un checklist diario: rutinas programadas por día de la semana y momento
 del día, con rachas y avance por semana o por mes.
-La vista **Objetivos** guarda objetivos SMART (específico, medible, alcanzable, relevante, temporal),
+La vista **Rutinas** es la principal: es la que abre al entrar y la primera pestaña.
+La vista **Objetivos** (sacada del menú en dic 2026; los datos se conservan) guarda objetivos SMART (específico, medible, alcanzable, relevante, temporal),
 con proyecto de Planes y categoría para filtrar. Se miden **con un número** (anotás avances, con
 revisión semanal o mensual opcional que avisa «toca revisar») o **con una rutina** (cuentan solos
 los días que la marcaste en Rutinas). Cada uno dice si vas en camino o atrasado según las fechas.

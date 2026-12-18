@@ -25,8 +25,8 @@ normalizeData();
 if(!Array.isArray(state.notes)) state.notes = [];
 if(!Array.isArray(state.goals)) state.goals = [];
 state.aprender = aprData(state.aprender);
-// Al abrir la app se empieza siempre por Hoy, la lista de tareas del día.
-state.mode = "today";
+// Al abrir la app se empieza siempre por Rutinas (la vista principal).
+state.mode = "routines";
 if(state.projMode) delete state.projMode;
 // Al tocar un aviso de rutina se abre /planes/?rutinas: ir directo a la vista Rutinas.
 if(/[?&]rutinas\b/.test(location.search)){
