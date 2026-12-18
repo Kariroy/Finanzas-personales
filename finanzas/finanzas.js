@@ -98,6 +98,14 @@
     return m ? m.name : "—";
   }
   function accountById(id){ return D.accounts.filter(function(a){ return a.id === id; })[0]; }
+  // Montos escritos a mano: se aceptan "12,50", "12.50", "1.500" (mil quinientos), "1.500,75" y negativos.
+  function parseAmount(v){
+    var t = String(v == null ? "" : v).trim().replace(/\s|\$/g, "");
+    if(!t) return NaN;
+    if(t.indexOf(",") !== -1) t = t.replace(/\./g, "").replace(",", ".");
+    else if(/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+    return /^-?\d*\.?\d+$/.test(t) ? parseFloat(t) : NaN;
+  }
   function rate(){ return Number(D.settings.usdRate) || 1; }
   function toUYU(v, cur){ return cur === "USD" ? v * rate() : v; }
   function link(kind, id){ return D.links[kind + ":" + id]; }
@@ -869,7 +877,7 @@
     }catch(e){}
   }
   $("debtSave").addEventListener("click", function(){
-    var amount = parseFloat($("debtAmount").value);
+    var amount = parseAmount($("debtAmount").value);
     if(!(amount > 0)){ toast("Poné un monto válido"); return; }
     var key = $("debtPerson").value, other;
     if(key === "__other"){
@@ -1013,7 +1021,7 @@
     $("cfgIncomeCats").value = (D.settings.incomeCategories || []).join(", ");
   }
   $("cfgSave").addEventListener("click", function(){
-    var r = parseFloat($("cfgRate").value);
+    var r = parseAmount($("cfgRate").value);
     if(!(r > 0)){ toast("Poné un valor del dólar válido"); return; }
     D.settings.enabled = $("cfgEnabled").checked;
     D.settings.usdRate = r;
@@ -1094,7 +1102,7 @@
     b.addEventListener("click", function(){ setAmtMode(b.getAttribute("data-mode")); });
   });
   function draftPlan(){
-    var n = Number($("movInst").value) || 1, a = parseFloat($("movAmount").value) || 0;
+    var n = Number($("movInst").value) || 1, a = parseAmount($("movAmount").value) || 0;
     if(n === 1) return cuotaPlan({date:$("movDate").value || todayStr(), total:a, n:1, start:($("movInstStart").value || ymOf($("movDate").value || todayStr())) + "-01"});
     var from = Math.min(n, Math.max(1, parseInt($("movInstFrom").value, 10) || 1));
     var start = $("movInstStart").value || ymOf($("movDate").value || todayStr());
@@ -1129,7 +1137,7 @@
   });
   function updateRateHint(){
     if(movKind !== "transferencia"){ $("movRateHint").textContent = ""; return; }
-    var a = parseFloat($("movAmount").value), b = parseFloat($("movToAmount").value);
+    var a = parseAmount($("movAmount").value), b = parseAmount($("movToAmount").value);
     var ca = $("movCurrency").value, cb = $("movToCurrency").value;
     $("movRateHint").textContent = (a > 0 && b > 0 && ca !== cb)
       ? "Tipo de cambio: $ " + (ca === "UYU" ? (a / b) : (b / a)).toFixed(2) + " por US$ 1" : "";
@@ -1148,7 +1156,7 @@
   $("movToAmount").addEventListener("keydown", function(){ toAmountTouched = true; });
   function autoToAmount(){
     if(movKind !== "transferencia" || toAmountTouched) return;
-    var a = parseFloat($("movAmount").value);
+    var a = parseAmount($("movAmount").value);
     if(!(a > 0)) return;
     var ca = $("movCurrency").value, cb = $("movToCurrency").value;
     $("movToAmount").value = ca === cb ? a : (ca === "UYU" ? (a / rate()).toFixed(2) : (a * rate()).toFixed(2));
@@ -1211,7 +1219,7 @@
   $("movSave").addEventListener("click", function(){ saveMovementDialog(false); });
   $("movSaveAnother").addEventListener("click", function(){ saveMovementDialog(true); });
   function saveMovementDialog(again){
-    var amount = parseFloat($("movAmount").value);
+    var amount = parseAmount($("movAmount").value);
     if(!amount || (movKind !== "ajuste" && amount <= 0)){ toast("Poné un monto válido"); return; }
     var acc = $("movAccount").value || null;
     if(movKind !== "gasto" && !acc){ toast("Elegí la cuenta"); return; }
@@ -1231,7 +1239,7 @@
       m.instStart = (plan.from > 1 || (st && st !== ymOf(m.date))) ? st + "-01" : null;
     } else { m.instFrom = 1; m.instStart = null; }
     if(movKind === "transferencia"){
-      var to = $("movTo").value, toAmount = parseFloat($("movToAmount").value);
+      var to = $("movTo").value, toAmount = parseAmount($("movToAmount").value);
       if(!to || to === acc){ toast("Elegí una cuenta de destino distinta"); return; }
       if(!(toAmount > 0)){ toast("Poné el monto que llega"); return; }
       m.toAccountId = to; m.toAmount = toAmount; m.toCurrency = $("movToCurrency").value;
@@ -1279,8 +1287,8 @@
     if(!name){ toast("Poné un nombre"); return; }
     var a = editingAcc || {id:uid(), sort:D.accounts.length};
     a.name = name; a.kind = $("accKind").value; a.currency = $("accCurrency").value;
-    a.initialUYU = a.currency === "USD" ? 0 : (parseFloat($("accInitUyu").value) || 0);
-    a.initialUSD = a.currency === "UYU" ? 0 : (parseFloat($("accInitUsd").value) || 0);
+    a.initialUYU = a.currency === "USD" ? 0 : (parseAmount($("accInitUyu").value) || 0);
+    a.initialUSD = a.currency === "UYU" ? 0 : (parseAmount($("accInitUsd").value) || 0);
     a.archived = $("accArchived").checked;
     // Fecha del saldo: hoy = desde ahora; otro día = al cierre de ese día; vacío = cuenta todo.
     var since = $("accSince").value, prev = a.balanceAt ? localDateStr(new Date(a.balanceAt)) : "";

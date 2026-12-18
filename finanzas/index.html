@@ -83,7 +83,7 @@
     </label>
     <div class="field">
       <label for="cfgRate">Valor del dólar (pesos por US$ 1)</label>
-      <input type="number" id="cfgRate" step="0.01" min="0.01">
+      <input type="text" inputmode="decimal" autocomplete="off" id="cfgRate">
       <small>Se usa para sumar pesos y dólares en los totales.</small>
     </div>
     <div class="field">
@@ -126,12 +126,12 @@
       <div class="field"><label for="movAccount" id="movAccountLabel">Cuenta</label><select id="movAccount"></select></div>
     </div>
     <div class="row">
-      <div class="field"><label for="movAmount" id="movAmountLabel">Monto</label><input type="number" id="movAmount" step="0.01"></div>
+      <div class="field"><label for="movAmount" id="movAmountLabel">Monto</label><input type="text" inputmode="decimal" autocomplete="off" id="movAmount"></div>
       <div class="field"><label for="movCurrency">Moneda</label><select id="movCurrency"><option value="UYU">$ Pesos</option><option value="USD">US$ Dólares</option></select></div>
     </div>
     <div class="row" id="movToRow">
       <div class="field"><label for="movTo">Hacia la cuenta</label><select id="movTo"></select></div>
-      <div class="field"><label for="movToAmount">Monto que llega</label><input type="number" id="movToAmount" step="0.01"></div>
+      <div class="field"><label for="movToAmount">Monto que llega</label><input type="text" inputmode="decimal" autocomplete="off" id="movToAmount"></div>
       <div class="field"><label for="movToCurrency">Moneda</label><select id="movToCurrency"><option value="UYU">$</option><option value="USD">US$</option></select></div>
     </div>
     <p class="hint" id="movRateHint"></p>
@@ -178,7 +178,7 @@
       <button type="button" data-dir="el"></button>
     </div>
     <div class="row">
-      <div class="field"><label for="debtAmount">Monto ($)</label><input type="number" id="debtAmount" step="0.01" min="0.01"></div>
+      <div class="field"><label for="debtAmount">Monto ($)</label><input type="text" inputmode="decimal" autocomplete="off" id="debtAmount"></div>
       <div class="field"><label for="debtDate">Fecha</label><input type="date" id="debtDate"></div>
     </div>
     <div class="row">
@@ -209,8 +209,8 @@
     </div>
     <div class="row">
       <div class="field"><label for="accSince">Saldo al día</label><input type="date" id="accSince"></div>
-      <div class="field" id="accInitUyuField"><label for="accInitUyu">Saldo $</label><input type="number" id="accInitUyu" step="0.01"></div>
-      <div class="field" id="accInitUsdField"><label for="accInitUsd">Saldo US$</label><input type="number" id="accInitUsd" step="0.01"></div>
+      <div class="field" id="accInitUyuField"><label for="accInitUyu">Saldo $</label><input type="text" inputmode="decimal" autocomplete="off" id="accInitUyu"></div>
+      <div class="field" id="accInitUsdField"><label for="accInitUsd">Saldo US$</label><input type="text" inputmode="decimal" autocomplete="off" id="accInitUsd"></div>
     </div>
     <p class="hint" id="accHint">Lo que había en la cuenta ese día. Lo anterior lo podés asignar igual a la cuenta (para tus reportes), pero no cambia el saldo porque ya está incluido. En una tarjeta, lo que debías va en negativo.</p>
     <label class="check" id="accArchivedRow"><input type="checkbox" id="accArchived"> Archivada (no se usa más)</label>

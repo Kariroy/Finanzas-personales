@@ -18,7 +18,7 @@
     var t = String(v == null ? "" : v).trim().replace(/\s|\$/g, "");
     if(!t) return NaN;
     if(t.indexOf(",") !== -1) t = t.replace(/\./g, "").replace(",", ".");
-    else if(/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+    else if(/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
     return /^-?\d*\.?\d+$/.test(t) ? parseFloat(t) : NaN;
   }
 
