@@ -2116,9 +2116,11 @@ var srt = null, srtAt = 0;
 var TD_HOLD = 200;   // ms apretando con el dedo antes de que se pueda mover
 function sortable(o){
   o.box.addEventListener("pointerdown", function(e){
-    if(e.button > 0 || e.target.closest("button, a, input, [contenteditable=true]")) return;
+    // La casilla de la rutina nunca arrastra: tocarla siempre marca.
+    if(e.button > 0 || e.target.closest("button, a, input, [contenteditable=true], .rt-chk")) return;
     var row = e.target.closest("." + o.item); if(!row || (o.not && row.matches(o.not))) return;
-    var d = srt = { o: o, row: row, id: e.pointerId, x: e.clientX, y: e.clientY, on: false, touch: e.pointerType === "touch" };
+    var d = srt = { o: o, row: row, id: e.pointerId, x: e.clientX, y: e.clientY, y0: e.clientY, on: false, touch: e.pointerType === "touch",
+      prev: row.previousElementSibling, parent: row.parentNode };
     d.start = function(){
       if(srt !== d || d.on) return;
       var r = row.getBoundingClientRect();
@@ -2139,7 +2141,9 @@ function sortable(o){
 document.addEventListener("pointermove", function(e){
   var d = srt; if(!d || e.pointerId !== d.id) return;
   if(!d.on){
-    var moved = Math.abs(e.clientX - d.x) > 6 || Math.abs(e.clientY - d.y) > 6;
+    // Con mouse o trackpad, un clic puede correrse unos píxeles: recién arrastra al moverse en serio.
+    var lim = d.touch ? 8 : 12;
+    var moved = Math.abs(e.clientX - d.x) > lim || Math.abs(e.clientY - d.y) > lim;
     if(!moved) return;
     // Mouse: arranca al mover. Dedo antes de tiempo: es un scroll normal, no se ordena.
     if(!d.touch){ d.start(); d.y = e.clientY; srtMove(); }   // grab se mide desde donde se apretó
@@ -2187,10 +2191,13 @@ function srtEnd(e){
   clearTimeout(d.timer);
   srt = null;
   if(!d.on) return;
-  srtAt = Date.now();   // el clic que llega al soltar no cuenta como toque
+  var moved = d.row.previousElementSibling !== d.prev || d.row.parentNode !== d.parent;
   d.row.classList.remove("dragging");
   d.o.box.classList.remove("sorting");
   d.row.style.transform = "";
+  // Quedó donde estaba y casi no se movió: fue un clic con el pulso movido, que siga como clic.
+  if(!moved && Math.abs(d.y - d.y0) <= 20) return;
+  srtAt = Date.now();   // el clic que llega al soltar no cuenta como toque
   d.o.drop(d.row);
 }
 document.addEventListener("pointerup", srtEnd);
