@@ -50,7 +50,7 @@
             <select id="incAccount" hidden></select>
             <div class="field amount-field">
               <label for="incAmount">Cantidad</label>
-              <input type="number" id="incAmount" placeholder="$ 0" step="0.01" min="0" inputmode="decimal" enterkeyhint="done">
+              <input autocomplete="off" type="text" id="incAmount" placeholder="$ 0" inputmode="decimal" enterkeyhint="done">
             </div>
             <div class="field">
               <label id="incCategoryLabel">Categoría</label>
@@ -173,7 +173,7 @@
       <p class="hint" id="groupEditPersonalNote" hidden>En Personal aparecen las categorías de siempre y las de todos tus grupos.</p>
       <div class="field">
         <label for="groupEditBudget">Presupuesto mensual (opcional)</label>
-        <input type="number" id="groupEditBudget" placeholder="Sin presupuesto" step="0.01" min="0" inputmode="decimal">
+        <input autocomplete="off" type="text" id="groupEditBudget" placeholder="Sin presupuesto" inputmode="decimal">
         <p class="hint">Lo que piensan gastar por mes. Vacío = sin presupuesto.</p>
       </div>
       <div class="modal-actions">
@@ -201,7 +201,7 @@
       </div>
       <div class="field">
         <label for="ngBudget">Presupuesto mensual (opcional)</label>
-        <input type="number" id="ngBudget" placeholder="Sin presupuesto" step="0.01" min="0" inputmode="decimal">
+        <input autocomplete="off" type="text" id="ngBudget" placeholder="Sin presupuesto" inputmode="decimal">
       </div>
       <div class="modal-actions">
         <button class="btn-ghost" id="ngCancel" type="button">Cancelar</button>
@@ -317,7 +317,7 @@
             </div>
             <div class="field">
               <label for="debtAmount">Cantidad</label>
-              <input type="number" id="debtAmount" placeholder="0" step="0.01" min="0" inputmode="decimal">
+              <input autocomplete="off" type="text" id="debtAmount" placeholder="0" inputmode="decimal">
             </div>
           </div>
           <div class="field">
@@ -382,7 +382,7 @@
 
           <div class="field amount-field">
             <label for="cantidad">Cantidad</label>
-            <input type="number" id="cantidad" placeholder="$ 0" step="0.01" min="0" inputmode="decimal" enterkeyhint="done">
+            <input autocomplete="off" type="text" id="cantidad" placeholder="$ 0" inputmode="decimal" enterkeyhint="done">
           </div>
           <div class="field">
             <label id="categoriaLabel">Categoría</label>
@@ -578,7 +578,7 @@
       <p class="hint" id="settleDescription" style="text-align:center;"></p>
       <div class="field">
         <label for="settleAmount">Cantidad</label>
-        <input type="number" id="settleAmount" step="0.01" min="0">
+        <input autocomplete="off" inputmode="decimal" type="text" id="settleAmount">
       </div>
       <p class="hint">Esto registra que el pago ya se hizo (efectivo, transferencia, etc.) — no mueve dinero real dentro de la app.</p>
       <div class="modal-actions">

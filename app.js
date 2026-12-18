@@ -12,6 +12,16 @@
     {id:"cat-otros", name:"Otros"}
   ];
 
+  // Montos escritos a mano: en iPhone en español el teclado trae coma, así que se aceptan
+  // "12,50", "12.50", "1.500" (mil quinientos) y "1.500,75". Devuelve NaN si no es un número.
+  function parseAmount(v){
+    var t = String(v == null ? "" : v).trim().replace(/\s|\$/g, "");
+    if(!t) return NaN;
+    if(t.indexOf(",") !== -1) t = t.replace(/\./g, "").replace(",", ".");
+    else if(/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+    return /^-?\d*\.?\d+$/.test(t) ? parseFloat(t) : NaN;
+  }
+
   // Fecha local (no UTC): en Uruguay, después de las 21 toISOString ya da el día siguiente.
   function localDateStr(d){
     function pad(n){ return (n < 10 ? "0" : "") + n; }
@@ -583,7 +593,7 @@
     syncIncomeCurrency();
   }
   document.getElementById("incSaveBtn").addEventListener("click", function(){
-    var amount = parseFloat(incAmount.value);
+    var amount = parseAmount(incAmount.value);
     if(!amount || amount <= 0){ showToast("Poné una cantidad válida"); return; }
     var accId = null; // sin "Entra en": la cuenta se asigna, si se quiere, en Finanzas
     var m = {
@@ -929,7 +939,7 @@
   document.getElementById("expenseScreenBack").addEventListener("click", function(){ goBack(); });
 
   saveBtn.addEventListener("click", function(){
-    var amount = parseFloat(cantidadInput.value);
+    var amount = parseAmount(cantidadInput.value);
     if(!amount || amount <= 0){
       showToast("Poné una cantidad válida");
       return;
@@ -2281,7 +2291,7 @@
   document.getElementById("debtScreenBack").addEventListener("click", function(){ goBack(); });
 
   document.getElementById("debtSaveBtn").addEventListener("click", function(){
-    var amount = parseFloat(document.getElementById("debtAmount").value);
+    var amount = parseAmount(document.getElementById("debtAmount").value);
     if(!amount || amount <= 0){ showToast("Poné una cantidad válida"); return; }
     var other;
     if(debtPersonSel.value === OTHER_PERSON){
@@ -2430,7 +2440,7 @@
   groupEditModal.addEventListener("click", function(ev){ if(ev.target === groupEditModal) groupEditModal.hidden = true; });
 
   function readBudget(input){
-    var v = parseFloat(input.value);
+    var v = parseAmount(input.value);
     return v > 0 ? Math.round(v * 100) / 100 : null;
   }
   document.getElementById("groupEditSave").addEventListener("click", function(){
@@ -2626,7 +2636,7 @@
   settleModal.addEventListener("click", function(ev){ if(ev.target === settleModal) closeSettleModal(); });
 
   document.getElementById("confirmSettleBtn").addEventListener("click", function(){
-    var amt = parseFloat(document.getElementById("settleAmount").value);
+    var amt = parseAmount(document.getElementById("settleAmount").value);
     if(!amt || amt <= 0){
       showToast("Poné una cantidad válida");
       return;
