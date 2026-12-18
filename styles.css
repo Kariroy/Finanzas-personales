@@ -1,5 +1,5 @@
 :root{
-  --bg:#F7F5F0;
+  --bg:#FF1493;
   --surface:#FFFFFF;
   --surface-2:#EFEBE1;
   --ink:#1E2A22;
@@ -25,7 +25,7 @@
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#111A15;
+    --bg:#FF1493;
     --surface:#182420;
     --surface-2:#1F2E27;
     --ink:#ECE9DF;
@@ -52,7 +52,7 @@
   }
 }
 :root[data-theme="dark"]{
-  --bg:#111A15;
+  --bg:#FF1493;
   --surface:#182420;
   --surface-2:#1F2E27;
   --ink:#ECE9DF;
