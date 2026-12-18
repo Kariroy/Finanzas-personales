@@ -2131,9 +2131,11 @@ function sortable(o){
       if(navigator.vibrate) navigator.vibrate(15);
       srtAutoScroll();
     };
+    // Sin preventDefault con el mouse: en algunos navegadores (Safari) eso también cancela el clic.
+    // Que no se seleccione texto al arrastrar lo resuelven el CSS (user-select) y «selectstart».
     if(d.touch) d.timer = setTimeout(d.start, TD_HOLD);
-    else e.preventDefault();   // con el mouse: que no se seleccione texto al arrastrar
   });
+  o.box.addEventListener("selectstart", function(e){ if(srt && e.target.closest && e.target.closest("." + o.item)) e.preventDefault(); });
   // Mientras se arrastra, el dedo no tiene que mover la pantalla.
   o.box.addEventListener("touchmove", function(e){ if(srt && srt.on) e.preventDefault(); }, { passive: false });
   o.box.addEventListener("contextmenu", function(e){ if(e.target.closest("." + o.item)) e.preventDefault(); });
