@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F7F5F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111A15" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Libro de gastos personales y compartidos">
+<title>Libro de Gastos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gastos">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+</head>
+<body>
+<div class="app">
+  <div class="demo-note" id="modeNote">Modo local — los datos se guardan solo en este navegador.</div>
+
+  <main>
+    <!-- NUEVO GASTO: pantalla de inicio -->
+    <section class="panel active" id="panel-nuevo">
+      <div class="entry-switch" role="tablist">
+        <button type="button" class="es-btn active" data-mode="gasto" role="tab" aria-selected="true">Egreso</button>
+        <button type="button" class="es-btn" data-mode="ingreso" role="tab" aria-selected="false" hidden>Ingreso</button>
+        <button type="button" class="es-btn" data-mode="deuda" role="tab" aria-selected="false" hidden>Deudas</button>
+      </div>
+      <div id="newExpenseSlot"></div>
+      <div id="newDebtSlot" hidden></div>
+      <div id="newIncomeSlot" hidden>
+        <div class="card">
+          <div class="form-grid">
+            <div class="row-2 keep-2">
+              <div class="field">
+                <label for="incDate">Fecha</label>
+                <input type="date" id="incDate">
+              </div>
+              <div class="field">
+                <label for="incCurrency">Moneda</label>
+                <select id="incCurrency"><option value="UYU">$ Pesos</option><option value="USD">US$ Dólares</option></select>
+              </div>
+            </div>
+            <select id="incAccount" hidden></select>
+            <div class="field amount-field">
+              <label for="incAmount">Cantidad</label>
+              <input autocomplete="off" type="text" id="incAmount" placeholder="$ 0" inputmode="decimal" enterkeyhint="done">
+            </div>
+            <div class="field">
+              <label id="incCategoryLabel">Categoría</label>
+              <select id="incCategory" hidden></select>
+              <div class="cat-combo" id="incCatCombo">
+                <button type="button" class="cat-combo-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="incCategoryLabel">
+                  <span class="c-dot"></span><span class="cat-combo-text"></span><span class="cat-combo-caret" aria-hidden="true">▾</span>
+                </button>
+                <div class="cat-combo-pop" hidden>
+                  <input type="search" placeholder="Buscar categoría…" autocomplete="off" aria-label="Buscar categoría">
+                  <div class="cat-combo-list" role="listbox" aria-labelledby="incCategoryLabel"></div>
+                </div>
+              </div>
+            </div>
+            <div class="field desc-field">
+              <label for="incDesc">Descripción</label>
+              <input type="text" id="incDesc" placeholder="ej: Sueldo octubre" maxlength="200">
+            </div>
+            <button class="btn-primary" id="incSaveBtn" type="button">Guardar ingreso</button>
+          </div>
+        </div>
+      </div>
+      <div id="todaySection">
+        <details class="today-toggle">
+          <summary><span class="today-arrow" aria-hidden="true">︿</span><span>Cargados hoy <span id="todayCount"></span></span></summary>
+          <div class="card"><div id="todayList"></div></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- GRUPOS: lista con resumen del mes -->
+    <section class="panel" id="panel-grupos">
+      <div class="overview" id="overview"></div>
+      <button type="button" class="btn-ghost new-group-btn" id="newGroupOpenBtn">＋ Nuevo grupo</button>
+      <div class="group-list" id="groupList"></div>
+    </section>
+
+    <!-- DEUDAS: por persona, fuera de los grupos -->
+    <section class="panel" id="panel-deudas">
+      <div class="overview" id="debtOverview"></div>
+      <div class="group-list" id="debtList"></div>
+    </section>
+
+    <!-- RESUMEN (mis gastos) -->
+    <section class="panel" id="panel-individual">
+      <div>
+        <h2 class="section-title">Resumen</h2>
+        <div class="screen-sub">Tus gastos: Personal + tu parte en cada grupo</div>
+      </div>
+
+      <div class="group-summary" id="mySummary"></div>
+
+      <div class="tabbed">
+      <div class="segmented tabs-seg" id="myTabs" role="tablist">
+        <button type="button" data-mtab="mov" class="selected" role="tab">Movimientos</button>
+        <button type="button" data-mtab="mes" role="tab">Resumen mensual</button>
+      </div>
+
+      <div class="card" id="myTabMov">
+        <div id="myMovements"></div>
+      </div>
+
+      <div class="card" id="myTabMes" hidden>
+        <div id="myMonthly"></div>
+      </div>
+      </div>
+    </section>
+  </main>
+
+  <button class="fab" id="addExpenseBtn" type="button"><span class="fab-icon">＋</span>Añadir gasto</button>
+
+  <nav class="tabbar">
+    <div class="inner">
+      <button class="tab-btn active" data-tab="nuevo"><span class="icon">＋</span>Registro</button>
+      <button class="tab-btn" data-tab="grupos"><span class="icon">⇄</span>Grupos</button>
+      <button class="tab-btn" data-tab="deudas" hidden><span class="icon">☺</span>Amigos</button>
+      <button class="tab-btn" data-tab="individual"><span class="icon">◐</span>Resumen</button>
+      <button class="tab-btn" id="settingsBtn" type="button" aria-label="Configuración"><span class="icon">⚙</span>Ajustes</button>
+    </div>
+  </nav>
+
+  <!-- Invitar al grupo -->
+  <div class="modal-backdrop" id="inviteModal" hidden>
+    <div class="modal-sheet">
+      <h3 id="inviteTitle">Invitar al grupo</h3>
+      <p class="hint" id="inviteLocalNote" hidden>Vista previa: cuando la app está conectada a la nube, acá aparece el código real del grupo.</p>
+      <div class="field">
+        <label>Código del grupo</label>
+        <div class="invite-code" id="inviteCodeBig"></div>
+      </div>
+      <button class="btn-primary" id="inviteShareBtn" type="button">Compartir link de invitación</button>
+      <button class="btn-ghost" id="inviteCopyBtn" type="button">Copiar código</button>
+      <ol class="invite-steps">
+        <li>Mandale el link (o el código) a la otra persona.</li>
+        <li>Lo abre y crea su cuenta, o entra con Google.</li>
+        <li>Queda unida al grupo sola. Con el código: ⚙ → "¿Te invitaron?" → Unirme.</li>
+      </ol>
+      <button class="btn-ghost" id="inviteCloseBtn" type="button">Cerrar</button>
+    </div>
+  </div>
+
+  <!-- Editar grupo -->
+  <div class="modal-backdrop" id="groupEditModal" hidden>
+    <div class="modal-sheet scrollable">
+      <h3 id="groupEditTitle">Editar grupo</h3>
+      <div class="field" id="groupEditNameField">
+        <label for="groupEditName">Nombre del grupo</label>
+        <input type="text" id="groupEditName" maxlength="60">
+      </div>
+      <div id="groupEditMembers"></div>
+      <div class="field" id="groupEditCatsField">
+        <label>Categorías del grupo</label>
+        <div class="cat-editor" id="groupEditCats"></div>
+        <div class="cat-add">
+          <input type="text" id="groupEditCatNew" maxlength="30" placeholder="Nueva categoría">
+          <button type="button" class="btn-ghost" id="groupEditCatAdd">Agregar</button>
+        </div>
+        <p class="hint">Son las que aparecen al anotar un gasto en este grupo. En Personal se ven todas.</p>
+      </div>
+      <p class="hint" id="groupEditPersonalNote" hidden>En Personal aparecen las categorías de siempre y las de todos tus grupos.</p>
+      <div class="field">
+        <label for="groupEditBudget">Presupuesto mensual (opcional)</label>
+        <input autocomplete="off" type="text" id="groupEditBudget" placeholder="Sin presupuesto" inputmode="decimal">
+        <p class="hint">Lo que piensan gastar por mes. Vacío = sin presupuesto.</p>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="groupEditCancel" type="button">Cancelar</button>
+        <button class="btn-primary" id="groupEditSave" type="button">Guardar</button>
+      </div>
+      <div class="settings-section" id="groupDeleteSection">
+        <button class="btn-danger" id="groupDeleteBtn" type="button">Eliminar grupo</button>
+        <p class="hint" id="groupDeleteHint"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Nuevo grupo -->
+  <div class="modal-backdrop" id="newGroupModal" hidden>
+    <div class="modal-sheet scrollable">
+      <h3>Nuevo grupo</h3>
+      <div class="field">
+        <label for="ngName">Nombre del grupo</label>
+        <input type="text" id="ngName" maxlength="60" placeholder="ej: Casa, Viaje">
+      </div>
+      <div class="field">
+        <label for="ngOther">Con quién (opcional)</label>
+        <input type="text" id="ngOther" maxlength="40" placeholder="ej: Ana">
+      </div>
+      <div class="field">
+        <label for="ngBudget">Presupuesto mensual (opcional)</label>
+        <input autocomplete="off" type="text" id="ngBudget" placeholder="Sin presupuesto" inputmode="decimal">
+      </div>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="ngCancel" type="button">Cancelar</button>
+        <button class="btn-primary" id="ngCreate" type="button">Crear grupo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ¿En qué grupo? -->
+  <div class="modal-backdrop" id="pickGroupModal" hidden>
+    <div class="modal-sheet scrollable">
+      <h3>¿En qué grupo?</h3>
+      <div id="pickGroupList"></div>
+    </div>
+  </div>
+
+  <!-- Pantalla de un grupo -->
+  <div class="modal-backdrop fullscreen" id="groupScreen" hidden>
+    <div class="modal-sheet">
+      <div class="detail-header">
+        <button class="back-btn" id="groupScreenBack" type="button" aria-label="Atrás">‹ Atrás</button>
+      </div>
+      <div class="screen-head">
+        <div class="group-avatar" id="groupScreenAvatar"></div>
+        <div class="screen-head-main">
+          <h2 class="screen-title" id="groupScreenTitle"></h2>
+          <div class="screen-sub" id="groupScreenKind"></div>
+        </div>
+        <button type="button" class="icon-btn" id="groupScreenEdit" aria-label="Editar grupo" title="Editar">✎</button>
+      </div>
+
+      <!-- bloques: disponible, gastado del mes (/ presupuesto) y saldo con Liquidar -->
+      <div class="group-blocks" id="groupSummary"></div>
+
+      <div class="tabbed">
+      <div class="segmented tabs-seg" id="groupTabs" role="tablist">
+        <button type="button" data-gtab="mov" class="selected" role="tab">Movimientos</button>
+        <button type="button" data-gtab="mes" role="tab">Resumen mensual</button>
+      </div>
+
+      <div class="card" id="groupTabMov">
+        <div id="groupMovements"></div>
+      </div>
+
+      <div class="card" id="groupTabMes" hidden>
+        <div id="groupMonthly"></div>
+      </div>
+      </div>
+
+      <button class="btn-primary" id="groupScreenAdd" type="button">＋ Añadir gasto</button>
+    </div>
+  </div>
+
+  <!-- Pantalla de una persona (deudas) -->
+  <div class="modal-backdrop fullscreen" id="personScreen" hidden>
+    <div class="modal-sheet">
+      <div class="detail-header">
+        <button class="back-btn" id="personScreenBack" type="button" aria-label="Atrás">‹ Atrás</button>
+      </div>
+      <div class="screen-head">
+        <div class="group-avatar big" id="personAvatar"></div>
+        <div>
+          <div class="detail-cat" id="personKind"></div>
+          <h2 class="screen-title" id="personName"></h2>
+        </div>
+      </div>
+      <div class="card">
+        <div class="balance-hero" id="personHero"></div>
+      </div>
+      <div>
+        <h2 class="section-title">Fuera de grupo</h2>
+        <div class="card">
+          <div id="personMovements"></div>
+        </div>
+      </div>
+      <button class="btn-primary" id="personAddDebt" type="button">＋ Anotar deuda</button>
+    </div>
+  </div>
+
+  <!-- Anotar / editar deuda -->
+  <div class="modal-backdrop fullscreen" id="debtScreen" hidden>
+    <div class="modal-sheet">
+      <div class="detail-header">
+        <button class="back-btn" id="debtScreenBack" type="button" aria-label="Atrás">‹ Atrás</button>
+      </div>
+      <h2 class="screen-title" id="debtScreenTitle">Anotar deuda</h2>
+      <div id="debtScreenSlot"></div>
+      <div class="card" id="debtFormCard">
+        <div class="form-grid">
+          <div class="field">
+            <label for="debtPerson">Persona</label>
+            <select id="debtPerson"></select>
+            <input type="text" id="debtPersonOther" placeholder="Nombre" maxlength="40" hidden>
+          </div>
+          <div class="field">
+            <label>¿Quién debe?</label>
+            <div class="segmented" id="debtDirSeg">
+              <button type="button" data-dir="yo" class="selected">Yo le debo</button>
+              <button type="button" data-dir="el">Me debe</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>¿Qué fue?</label>
+            <div class="segmented" id="debtKindSeg">
+              <button type="button" data-kind="gasto" class="selected">Pagó algo mío</button>
+              <button type="button" data-kind="prestamo">Me prestó plata</button>
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="debtDate">Fecha</label>
+              <input type="date" id="debtDate">
+            </div>
+            <div class="field">
+              <label for="debtAmount">Cantidad</label>
+              <input autocomplete="off" type="text" id="debtAmount" placeholder="0" inputmode="decimal">
+            </div>
+          </div>
+          <div class="field">
+            <label for="debtDesc">Descripción (opcional)</label>
+            <input type="text" id="debtDesc" placeholder="ej: Zapatillas, entrada del cine" maxlength="200">
+          </div>
+          <div class="field" id="debtCatField">
+            <label for="debtCategory">Categoría</label>
+            <select id="debtCategory"></select>
+          </div>
+          <div class="field">
+            <label for="debtNote">Comentario (opcional)</label>
+            <textarea id="debtNote" rows="2" maxlength="500" placeholder="ej: me lo devuelve en cuotas de $5.000"></textarea>
+          </div>
+          <p class="field-hint" id="debtHint"></p>
+          <label class="fin-toggle" id="debtIgnoredRow" hidden><input type="checkbox" id="debtIgnored"> <span>Solo registro: no sumar en lo que se deben</span></label>
+          <button class="btn-primary" id="debtSaveBtn" type="button">Guardar</button>
+          <button class="btn-ghost" id="debtDeleteBtn" type="button" hidden>Eliminar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Nuevo / editar gasto -->
+  <div class="modal-backdrop fullscreen" id="expenseScreen" hidden>
+    <div class="modal-sheet">
+      <div class="detail-header">
+        <button class="back-btn" id="expenseScreenBack" type="button" aria-label="Atrás">‹ Atrás</button>
+      </div>
+      <h2 class="screen-title" id="expenseScreenTitle">Nuevo gasto</h2>
+      <div id="expenseScreenSlot"></div>
+      <div class="card" id="expenseFormCard">
+        <div class="form-grid" id="expenseForm">
+          <div class="row-2 keep-2">
+            <div class="field">
+              <label for="fecha">Fecha</label>
+              <input type="date" id="fecha">
+            </div>
+            <div class="field">
+              <label for="withSelect">Grupo</label>
+              <select id="withSelect">
+                <option value="individual">Personal</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row-2 keep-2" id="finPayRow" hidden>
+            <div class="field">
+              <label for="payAccount">Pagado con</label>
+              <select id="payAccount"></select>
+            </div>
+            <div class="field" id="payInstField" hidden>
+              <label for="payInst">Cuotas</label>
+              <select id="payInst"></select>
+            </div>
+          </div>
+
+          <button type="button" id="splitSummaryRow">
+            <span class="label-text" id="splitSummaryText">Pagaste vos, dividido a partes iguales</span>
+            <span class="chevron">›</span>
+          </button>
+
+          <div class="field amount-field">
+            <label for="cantidad">Cantidad</label>
+            <input autocomplete="off" type="text" id="cantidad" placeholder="$ 0" inputmode="decimal" enterkeyhint="done">
+          </div>
+          <div class="field">
+            <label id="categoriaLabel">Categoría</label>
+            <select id="categoria" hidden></select>
+            <div class="cat-combo" id="catCombo">
+              <button type="button" class="cat-combo-btn" id="catComboBtn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="categoriaLabel">
+                <span class="c-dot"></span><span class="cat-combo-text" id="catComboText"></span><span class="cat-combo-caret" aria-hidden="true">▾</span>
+              </button>
+              <div class="cat-combo-pop" id="catComboPop" hidden>
+                <input type="search" id="catComboSearch" placeholder="Buscar categoría…" autocomplete="off" aria-label="Buscar categoría">
+                <div class="cat-combo-list" role="listbox" aria-labelledby="categoriaLabel"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="field desc-field">
+            <label for="descripcion">Descripción</label>
+            <input type="text" id="descripcion" placeholder="ej: Pan, Nafta" maxlength="200">
+          </div>
+
+          <label class="fin-toggle" id="expIgnoredRow" hidden><input type="checkbox" id="expIgnored"> <span>Solo registro: no sumar en el Resumen</span></label>
+          <button class="btn-primary" id="saveBtn" type="button">Guardar gasto</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <!-- filtro tipo Excel de las tablas -->
+  <div class="fp-backdrop" id="filterPopBackdrop" hidden></div>
+  <div class="filter-pop" id="filterPop" role="dialog" aria-label="Filtro" hidden>
+    <div id="fpFilterPart">
+      <input type="search" id="fpSearch" placeholder="Buscar..." aria-label="Buscar">
+      <div class="fp-actions">
+        <button type="button" class="link-btn" id="fpAll">Seleccionar todo</button>
+        <button type="button" class="link-btn" id="fpNone">Borrar</button>
+      </div>
+      <div class="fp-list" id="fpList"></div>
+    </div>
+    <div id="fpSortPart" hidden>
+      <div class="fp-title">Ordenar</div>
+      <label class="fp-item"><input type="radio" name="fpSort" value=""> <span>Por fecha (más recientes primero)</span></label>
+      <label class="fp-item"><input type="radio" name="fpSort" value="desc"> <span>Mayor a menor</span></label>
+      <label class="fp-item"><input type="radio" name="fpSort" value="asc"> <span>Menor a mayor</span></label>
+    </div>
+    <div class="fp-footer">
+      <button type="button" class="btn-ghost" id="fpCancel">Cancelar</button>
+      <button type="button" class="btn-primary" id="fpOk">Aceptar</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="settingsModal" hidden>
+    <div class="modal-sheet scrollable">
+      <h3 id="settingsTitle">Configuración local</h3>
+      <p class="hint" id="settingsHint">Nombres usados para el grupo compartido de ejemplo. Esto es solo para probar la app en este navegador.</p>
+      <div class="field">
+        <label for="meNameInput">Tu nombre</label>
+        <input type="text" id="meNameInput" maxlength="40">
+      </div>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="resetDataBtn" type="button">Reiniciar datos de ejemplo</button>
+        <button class="btn-primary" id="saveNamesBtn" type="button">Guardar</button>
+      </div>
+      <div class="settings-section" id="groupsBox">
+        <h4>Tus grupos</h4>
+        <div id="groupsList"></div>
+      </div>
+      <div class="settings-section" id="groupActionsBox">
+        <h4>Nuevo grupo</h4>
+        <div class="row-2">
+          <div class="field">
+            <label for="newGroupName">Nombre del grupo</label>
+            <input type="text" id="newGroupName" placeholder="ej: Casa, Viaje" maxlength="60">
+          </div>
+          <div class="field">
+            <label for="newGroupOther">Con quién</label>
+            <input type="text" id="newGroupOther" placeholder="ej: Ana" maxlength="40">
+          </div>
+        </div>
+        <button class="btn-ghost" id="createGroupBtn" type="button">Crear grupo</button>
+        <div id="joinBox">
+          <div class="field">
+            <label for="joinCodeInput">¿Te invitaron? Código</label>
+            <input type="text" id="joinCodeInput" placeholder="ej: 3F9A1C2B" autocapitalize="characters" maxlength="8">
+          </div>
+          <button class="btn-ghost" id="joinGroupBtn" type="button" style="margin-top:12px;width:100%;">Unirme</button>
+        </div>
+      </div>
+      <div class="settings-section" id="countFromBox">
+        <h4>Contar desde</h4>
+        <p class="hint">Lo anterior a esta fecha queda como registro: se sigue viendo, pero no suma en las deudas fuera de grupo ni en el Resumen. Solo cambia lo que ves vos.</p>
+        <div class="count-from-row">
+          <input type="date" id="countFromInput" aria-label="Contar desde">
+          <button type="button" class="hdr-btn hdr-ghost" id="countFromToday">Hoy</button>
+          <button type="button" class="hdr-btn hdr-ghost" id="countFromTomorrow">Mañana</button>
+          <button type="button" class="hdr-btn hdr-ghost" id="countFromClear" hidden>Contar todo</button>
+        </div>
+      </div>
+      <div class="settings-section" id="finBox">
+        <h4>Finanzas personales</h4>
+        <label class="fin-toggle"><input type="checkbox" id="finEnabled"> <span>Registrar ingresos y de qué cuenta sale cada gasto</span></label>
+        <p class="hint">Es privado: tus cuentas e ingresos no los ve nadie de tus grupos. Los balances y el detalle están en la vista para computadora: <a href="finanzas/" id="finLink">abrir Finanzas</a>.</p>
+      </div>
+      <div class="settings-section" id="installBox" hidden>
+        <h4>App en el celular</h4>
+        <button class="btn-primary" id="installBtn" type="button" hidden>Instalar app</button>
+        <p class="hint" id="iosInstallHint" hidden>En iPhone: tocá <strong>Compartir</strong> (el cuadrado con la flecha) → <strong>Agregar a inicio</strong>.</p>
+      </div>
+      <button class="btn-ghost" id="signOutBtn" type="button" hidden>Cerrar sesión</button>
+    </div>
+  </div>
+
+  <div class="auth-screen" id="authScreen" hidden>
+    <form class="card auth-card" id="authForm" novalidate>
+      <h2 class="section-title">Entrá a tu libro</h2>
+      <p class="hint">Tus gastos se guardan en la nube y los ves desde cualquier dispositivo.</p>
+      <div id="googleBox" hidden>
+        <button class="btn-google" id="googleBtn" type="button">
+          <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+          Continuar con Google
+        </button>
+        <div class="auth-divider"><span>o con tu email</span></div>
+      </div>
+      <div class="field">
+        <label for="authEmail">Email</label>
+        <input type="email" id="authEmail" autocomplete="email" required>
+      </div>
+      <div class="field">
+        <label for="authPassword">Contraseña</label>
+        <input type="password" id="authPassword" autocomplete="current-password" minlength="6" required>
+      </div>
+      <p class="auth-msg" id="authMsg" role="status"></p>
+      <button class="btn-primary" id="signInBtn" type="submit">Entrar</button>
+      <button class="btn-ghost" id="signUpBtn" type="button">Crear cuenta</button>
+    </form>
+  </div>
+
+  <div class="modal-backdrop" id="splitModal" hidden>
+    <div class="modal-sheet">
+      <h3>¿Cómo se dividió este gasto?</h3>
+      <div id="splitOptionsList"></div>
+      <button class="btn-ghost" id="moreOptionsBtn" type="button">Más opciones</button>
+
+      <div id="advancedSplit">
+        <div class="field">
+          <label for="paidBy">¿Quién pagó?</label>
+          <select id="paidBy"></select>
+        </div>
+        <div class="field">
+          <label>Reparto</label>
+          <div class="segmented" id="splitSeg">
+            <button type="button" data-split="equitativo" class="selected">Equitativo</button>
+            <button type="button" data-split="completo" hidden>100% de uno</button>
+          </div>
+        </div>
+        <div class="field" id="owedByField">
+          <label for="owedBy">¿De quién es el 100%?</label>
+          <select id="owedBy"></select>
+        </div>
+        <button class="btn-primary" id="applyAdvancedSplit" type="button">Aplicar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop fullscreen" id="detailModal" hidden>
+    <div class="modal-sheet">
+      <div class="detail-header">
+        <button class="back-btn" id="detailCloseBtn" type="button" aria-label="Atrás">‹ Atrás</button>
+        <div class="detail-actions">
+          <button class="icon-btn" id="detailEditBtn" type="button" aria-label="Editar">✎</button>
+          <button class="icon-btn" id="detailDeleteBtn" type="button" aria-label="Eliminar">🗑</button>
+        </div>
+      </div>
+      <div>
+        <div class="detail-cat" id="detailCat"></div>
+        <div id="detailDesc" style="font-size:1.05rem;font-weight:600;margin-top:2px;"></div>
+        <div class="detail-amount" id="detailAmount"></div>
+        <div class="detail-meta" id="detailMeta"></div>
+      </div>
+      <div class="detail-breakdown" id="detailBreakdown"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="settleModal" hidden>
+    <div class="modal-sheet">
+      <h3>Registrar un pago</h3>
+      <div style="display:flex;align-items:center;justify-content:center;gap:16px;padding:6px 0 2px;">
+        <span id="settleFromLabel" style="font-size:0.9rem;font-weight:600;"></span>
+        <span style="color:var(--ink-soft);font-size:1.2rem;">→</span>
+        <span id="settleToLabel" style="font-size:0.9rem;font-weight:600;"></span>
+      </div>
+      <p class="hint" id="settleDescription" style="text-align:center;"></p>
+      <div class="field">
+        <label for="settleAmount">Cantidad</label>
+        <input autocomplete="off" inputmode="decimal" type="text" id="settleAmount">
+      </div>
+      <p class="hint">Esto registra que el pago ya se hizo (efectivo, transferencia, etc.) — no mueve dinero real dentro de la app.</p>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="cancelSettleBtn" type="button">Cancelar</button>
+        <button class="btn-primary" id="confirmSettleBtn" type="button">Registrar pago</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="confirmDeleteModal" hidden>
+    <div class="modal-sheet">
+      <h3 id="confirmDeleteTitle">¿Eliminar gasto?</h3>
+      <p class="hint">Esta acción no se puede deshacer.</p>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="cancelDeleteBtn" type="button">Cancelar</button>
+        <button class="btn-primary" id="confirmDeleteBtn" type="button" style="background:var(--warn);">Eliminar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
