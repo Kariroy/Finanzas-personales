@@ -199,6 +199,7 @@ function normalizeData(){
   state.routines.forEach(function(r){
     if(!Array.isArray(r.days)) r.days = [];
     if(typeof r.name !== "string") r.name = "Rutina";
+    if(r.carry !== undefined && r.carry !== true) delete r.carry;
     if(r.monthDays !== undefined){
       r.monthDays = (Array.isArray(r.monthDays) ? r.monthDays : []).filter(function(n){ return n >= 1 && n <= 31 && n === Math.floor(n); });
       if(!r.monthDays.length) delete r.monthDays;
@@ -1358,7 +1359,8 @@ window.addEventListener("storage", function(e){
 
 // ---------- rutinas (checklist diario) ----------
 // state.routines: [{ id, name, days: [0..6] (0 = lunes), slot, time }]
-// state.routineDone: { "AAAA-MM-DD": { idRutina: true } }. Se guardan en la cuenta con lo demás.
+// state.routineDone: { "AAAA-MM-DD": { idRutina: true | "x" } }: true = hecha, "x" = marcada como no hecha (✗).
+// Se guardan en la cuenta con lo demás.
 var RT_DAYS = ["L", "M", "X", "J", "V", "S", "D"];
 var RT_DAY_NAMES = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 var RT_MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -1406,18 +1408,59 @@ function rtWhenText(r){
   return (ds.length > 1 ? "días " + ds.slice(0, -1).join(", ") + " y " + ds[ds.length - 1] : "día " + ds[0]) + " de cada mes";
 }
 
-// Rutinas que tocan ese día (cada una cuenta desde el día en que se creó).
+// «Si no la hago, pasa al día siguiente» (r.carry): mientras no se marque, la rutina sigue apareciendo
+// los días siguientes hasta que se haga o hasta que le vuelva a tocar. Solo hasta hoy (no en días futuros).
+var RT_CARRY_MAX = 62;
+// Último día programado antes de d (desde que se creó), o null.
+function rtPrevSched(r, d){
+  for(var i = 1; i <= RT_CARRY_MAX; i++){
+    var x = rtAdd(d, -i);
+    if(r.created && rtKey(x) < r.created) return null;
+    if(rtOnDay(r, x)) return x;
+  }
+  return null;
+}
+// Si la rutina llega arrastrada a d, devuelve el día del que viene (sin hacer desde entonces); si no, null.
+function rtCarryFrom(r, d){
+  if(!r.carry || d > rtToday() || rtOnDay(r, d)) return null;
+  var s = rtPrevSched(r, d); if(!s) return null;
+  for(var x = s; x < d; x = rtAdd(x, 1)) if(rtIsDone(x, r) || rtIsMiss(x, r)) return null;   // hecha o marcada ✗: no sigue
+  return s;
+}
+// Para rachas: el día programado s cuenta como cumplido si se hizo ese día o, si pasa al día siguiente,
+// si se hizo más tarde antes de que le volviera a tocar.
+function rtCovered(r, s){
+  if(rtIsDone(s, r)) return true;
+  if(!r.carry) return false;
+  var t = rtToday();
+  for(var i = 1; i <= RT_CARRY_MAX; i++){
+    var x = rtAdd(s, i);
+    if(x > t || rtOnDay(r, x) || rtIsMiss(x, r)) return false;
+    if(rtIsDone(x, r)) return true;
+  }
+  return false;
+}
+// Texto de de dónde viene: «↪ de ayer», «↪ del lunes 14».
+function rtCarryText(s){
+  var t = rtToday();
+  var dd = Math.round((t - s) / 86400000);
+  return "↪ " + (rtKey(s) === rtKey(rtAdd(rtCur, -1)) && rtKey(rtCur) === rtKey(t) ? "de ayer" : "del " + RT_DAY_NAMES[rtDow(s)] + " " + s.getDate()) +
+    (dd >= 2 && rtKey(rtCur) === rtKey(t) ? " · " + dd + " días" : "");
+}
+
+// Rutinas que tocan ese día (cada una cuenta desde el día en que se creó), más las que vienen arrastradas.
 function rtFor(d){
   var k = rtKey(d);
   // Primero las ordenadas arrastrando (r.ordered, en el orden de state.routines); las demás, por hora y nombre.
-  return state.routines.filter(function(r){ return rtOnDay(r, d) && (!r.created || r.created <= k) && rtInGroup(r); }).sort(function(a, b){
+  return state.routines.filter(function(r){ return (rtOnDay(r, d) || rtCarryFrom(r, d)) && (!r.created || r.created <= k) && rtInGroup(r); }).sort(function(a, b){
     if(!!a.ordered !== !!b.ordered) return a.ordered ? -1 : 1;
     if(a.ordered) return state.routines.indexOf(a) - state.routines.indexOf(b);
     var ta = a.time || "99", tb = b.time || "99";
     return ta < tb ? -1 : ta > tb ? 1 : a.name.localeCompare(b.name, "es");
   });
 }
-function rtIsDone(d, r){ var m = state.routineDone[rtKey(d)]; return !!(m && m[r.id]); }
+function rtIsDone(d, r){ var m = state.routineDone[rtKey(d)]; return !!(m && m[r.id] === true); }
+function rtIsMiss(d, r){ var m = state.routineDone[rtKey(d)]; return !!(m && m[r.id] === "x"); }
 function rtProgress(d){
   var rs = rtFor(d); if(!rs.length) return null;
   return Math.round(rs.filter(function(r){ return rtIsDone(d, r); }).length * 100 / rs.length);
@@ -1425,25 +1468,28 @@ function rtProgress(d){
 // Racha: días programados seguidos cumplidos hasta hoy (hoy sin marcar todavía no la corta).
 function rtStreak(r){
   var t = rtToday(), d = t, n = 0;
+  // Si viene arrastrada a hoy, ese día pendiente todavía no corta la racha.
+  var pend = rtCarryFrom(r, t), pk = pend ? rtKey(pend) : "";
   for(var i = 0; i < 400; i++, d = rtAdd(d, -1)){
     if(r.created && rtKey(d) < r.created) break;
     if(!rtOnDay(r, d)) continue;
-    if(rtIsDone(d, r)) n++;
-    else if(rtKey(d) !== rtKey(t)) break;
+    if(rtCovered(r, d)) n++;
+    else if((rtKey(d) !== rtKey(t) || rtIsMiss(d, r)) && rtKey(d) !== pk) break;
   }
   return n;
 }
 // Mejor racha de la historia (récord): recorre desde que se creó (o desde la primera marca) hasta hoy.
 function rtBest(r){
   var t = rtToday(), tk = rtKey(t), from = r.created;
-  if(!from) Object.keys(state.routineDone).forEach(function(k){ if(state.routineDone[k][r.id] && (!from || k < from)) from = k; });
+  if(!from) Object.keys(state.routineDone).forEach(function(k){ if(state.routineDone[k][r.id] === true && (!from || k < from)) from = k; });
   if(!from) return 0;
   var d = rtParse(from), lim = rtAdd(t, -800), run = 0, best = 0;
+  var pend = rtCarryFrom(r, t), pk = pend ? rtKey(pend) : "";
   if(d < lim) d = lim;
   for(; d <= t; d = rtAdd(d, 1)){
     if(!rtOnDay(r, d)) continue;
-    if(rtIsDone(d, r)){ run++; if(run > best) best = run; }
-    else if(rtKey(d) !== tk) run = 0;
+    if(rtCovered(r, d)){ run++; if(run > best) best = run; }
+    else if(rtKey(d) !== tk && rtKey(d) !== pk) run = 0;
   }
   return best;
 }
@@ -1569,6 +1615,7 @@ function renderRtAll(){
       var sl = RT_SLOTS.filter(function(x){ return x.id === (r.slot || "libre"); })[0];
       return '<div class="rt-item rta-item" data-id="' + r.id + '"><div class="rt-main"><div class="rt-name">' + esc(r.name) + "</div>" +
         '<div class="rt-meta"><span>' + rtSchedText(r) + "</span><span>" + sl.name + "</span>" + (r.time ? "<span>" + r.time + "</span>" : "") +
+        (r.carry ? '<span class="rt-late" title="Si no la hacés, pasa al día siguiente">↪ pasa</span>' : "") +
         rtStreakHtml(r, true) + "</div></div>" +
         rtNoteBtns(r) +
         '<button type="button" class="rt-edit" data-mvgroup="' + r.id + '" title="Pasar a otras rutinas" aria-label="Pasar a otras rutinas">⇄</button>' +
@@ -1665,12 +1712,13 @@ function renderRoutines(){
       html += '<div class="rt-sec' + (items.length ? "" : " vacia") + '" data-slot="' + sl.id + '"><div class="rt-sec-h">' + sl.name +
         (items.length ? ' <span>' + nd + "/" + items.length + "</span>" : "") + "</div>";
       items.forEach(function(r){
-        var done = rtIsDone(cur, r);
-        html += '<div class="rt-item' + (done ? " done" : "") + (isFuture ? " locked" : "") + '" data-id="' + r.id + '">' +
-          '<span class="rt-chk">' + (done ? "✓" : "") + '</span><div class="rt-main"><div class="rt-name">' + esc(r.name) + "</div>" +
-          '<div class="rt-meta">' + (r.time ? "<span>" + r.time + "</span>" : "") + (r.monthDays || r.nth ? "<span>" + rtWhenText(r) + "</span>" : "") +
+        var done = rtIsDone(cur, r), miss = rtIsMiss(cur, r), from = rtCarryFrom(r, cur);
+        html += '<div class="rt-item' + (done ? " done" : "") + (miss ? " miss" : "") + (from ? " carried" : "") + (isFuture ? " locked" : "") + '" data-id="' + r.id + '">' +
+          '<span class="rt-chk">' + (done ? "✓" : miss ? "✗" : "") + '</span><div class="rt-main"><div class="rt-name">' + esc(r.name) + "</div>" +
+          '<div class="rt-meta">' + (from ? '<span class="rt-late">' + rtCarryText(from) + "</span>" : "") + (r.time ? "<span>" + r.time + "</span>" : "") + (r.monthDays || r.nth ? "<span>" + rtWhenText(r) + "</span>" : "") +
           rtStreakHtml(r) + "</div></div>" +
           rtNoteBtns(r) +
+          (done || miss || isFuture ? "" : '<button type="button" class="rt-edit rt-missbtn" data-miss="' + r.id + '" title="No la hice" aria-label="Marcar como no hecha">✗</button>') +
           '<button type="button" class="rt-edit" data-mvgroup="' + r.id + '" title="Pasar a otras rutinas (ej. Local)" aria-label="Pasar a otras rutinas">⇄</button>' +
           '<button type="button" class="rt-edit" data-edit="' + r.id + '" aria-label="Editar rutina">✎</button></div>';
       });
@@ -1689,13 +1737,19 @@ $("rtList").addEventListener("click", function(e){
   if(nb){ rtOpenNotes(nb.dataset.rtnote); return; }
   var mv = e.target.closest("[data-mvgroup]");
   if(mv){ rtMoveGroup(mv.dataset.mvgroup); return; }
+  var ms = e.target.closest("[data-miss]");
+  if(ms){
+    var mk = rtKey(rtCur), mid = ms.dataset.miss;
+    rtChange(function(){ (state.routineDone[mk] || (state.routineDone[mk] = {}))[mid] = "x"; });
+    return;
+  }
   var it = e.target.closest(".rt-item"); if(!it || it.classList.contains("locked") || it.classList.contains("rta-item")) return;
   var k = rtKey(rtCur), id = it.dataset.id;
   var r = state.routines.filter(function(x){ return x.id === id; })[0];
-  var was = state.routineDone[k] && state.routineDone[k][id], before = r ? rtBest(r) : 0;
+  var was = state.routineDone[k] && state.routineDone[k][id] === true, before = r ? rtBest(r) : 0;
   rtChange(function(){
     var m = state.routineDone[k] || (state.routineDone[k] = {});
-    if(m[id]) delete m[id]; else m[id] = true;
+    if(m[id]) delete m[id]; else m[id] = true;   // tocar una hecha o una ✗ la deja sin marcar
     if(!Object.keys(m).length) delete state.routineDone[k];
   });
   // Superó su récord (y ya había uno que superar): festejarlo.
@@ -2237,7 +2291,7 @@ sortable({ box: $("rtList"), item: "rt-item", not: ".rta-item", group: ".rt-sec"
 } });
 
 // ---------- editor de rutina ----------
-var rtEditing = null, rtEdDays = [], rtEdSlot = "manana", rtEdGroup = "principal";
+var rtEditing = null, rtEdDays = [], rtEdSlot = "manana", rtEdGroup = "principal", rtEdCarry = false;
 // Cómo se repite: "week" (días de la semana), "month" (días del mes) o "nth" (ej. 1.er miércoles).
 var rtEdRep = "week", rtEdMDays = [], rtEdNth = [1], rtEdNthDays = [2];
 function rtPaint(){
@@ -2265,6 +2319,7 @@ function rtPaint(){
   $("rtSlot").innerHTML = RT_SLOTS.map(function(sl){
     return '<button type="button" class="rt-chip' + (sl.id === rtEdSlot ? " on" : "") + '" data-s="' + sl.id + '">' + sl.name + "</button>";
   }).join("");
+  Array.prototype.forEach.call($("rtCarry").children, function(b){ b.classList.toggle("on", (b.dataset.c === "1") === rtEdCarry); });
 }
 function rtOpen(id){
   var r = id ? state.routines.filter(function(x){ return x.id === id; })[0] : null;
@@ -2279,6 +2334,7 @@ function rtOpen(id){
   rtEdNthDays = r && r.nth ? r.nth.d.slice() : [2];
   rtEdSlot = r ? r.slot || "libre" : "manana";
   rtEdGroup = r ? r.group || RT_MAIN : rtGroupCur();
+  rtEdCarry = !!(r && r.carry);
   $("rtDel").hidden = !r;
   $("rtErr").textContent = "";
   rtPaint();
@@ -2318,6 +2374,10 @@ $("rtSlot").addEventListener("click", function(e){
   var b = e.target.closest("[data-s]"); if(!b) return;
   rtEdSlot = b.dataset.s; rtPaint();
 });
+$("rtCarry").addEventListener("click", function(e){
+  var b = e.target.closest("[data-c]"); if(!b) return;
+  rtEdCarry = b.dataset.c === "1"; rtPaint();
+});
 $("rtSave").addEventListener("click", function(){
   var name = $("rtName").value.replace(/\s+/g, " ").trim();
   if(!name){ $("rtErr").textContent = "Poné un nombre."; $("rtName").focus(); return; }
@@ -2328,10 +2388,11 @@ $("rtSave").addEventListener("click", function(){
   var data = { name: name, days: rtEdRep !== "week" ? [] : rtEdDays.slice().sort(), slot: rtEdSlot, time: $("rtTime").value || "", group: rtEdGroup };
   if(rtEdRep === "month") data.monthDays = rtEdMDays.slice().sort(function(a, b){ return a - b; });
   if(rtEdRep === "nth") data.nth = { n: rtEdNth.slice(), d: rtEdNthDays.slice().sort() };
+  if(rtEdCarry) data.carry = true;
   var r = rtEditing;
   rtClose();
   rtChange(function(){
-    if(r){ Object.assign(r, data); if(rtEdRep !== "month") delete r.monthDays; if(rtEdRep !== "nth") delete r.nth; }
+    if(r){ Object.assign(r, data); if(rtEdRep !== "month") delete r.monthDays; if(rtEdRep !== "nth") delete r.nth; if(!rtEdCarry) delete r.carry; }
     else { data.id = uid(); data.created = rtKey(rtToday()); state.routines.push(data); }
   });
 });
@@ -2664,7 +2725,7 @@ function glSorted(g){ return (g.checkins || []).slice().sort(function(a, b){ ret
 // Días cumplidos de la rutina entre las fechas del objetivo (hasta hoy).
 function glRtDone(g, upTo){
   var end = upTo || g.due, n = 0;
-  Object.keys(state.routineDone).forEach(function(k){ if(k >= g.from && k <= end && state.routineDone[k][g.routine]) n++; });
+  Object.keys(state.routineDone).forEach(function(k){ if(k >= g.from && k <= end && state.routineDone[k][g.routine] === true) n++; });
   return n;
 }
 // Días en que la rutina está programada entre dos fechas (para sugerir la meta).
@@ -2784,7 +2845,7 @@ function glPoints(g){
   var pts = [{ date: g.from, value: glStart(g) }];
   if(g.kind === "rt"){
     var n = 0;
-    Object.keys(state.routineDone).filter(function(k){ return k >= g.from && k <= g.due && state.routineDone[k][g.routine]; }).sort().forEach(function(k){ n++; pts.push({ date: k, value: n }); });
+    Object.keys(state.routineDone).filter(function(k){ return k >= g.from && k <= g.due && state.routineDone[k][g.routine] === true; }).sort().forEach(function(k){ n++; pts.push({ date: k, value: n }); });
   } else pts = pts.concat(glSorted(g));
   return pts;
 }
