@@ -412,6 +412,11 @@
 <script src="aprender-foco.js"></script>
 <script src="aprender.js"></script>
 <script src="planes.js"></script>
+<div id="amor" onclick="this.remove()" style="position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(0,0,0,.45)">
+  <div style="background:#ff8fc7;color:#fff;padding:28px 34px;border-radius:18px;text-align:center;font:700 24px system-ui;box-shadow:0 10px 30px rgba(0,0,0,.3)">
+    <div style="font-size:56px;line-height:1">❤</div>Flor, te amo mucho<div style="font:400 12px system-ui;margin-top:10px;opacity:.85">tocá para cerrar</div>
+  </div>
+</div>
 <script>
   if("serviceWorker" in navigator && location.protocol === "https:"){
     navigator.serviceWorker.register("sw.js").catch(function(){});
