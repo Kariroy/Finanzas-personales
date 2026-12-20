@@ -493,7 +493,6 @@ select.btn { text-align: left; appearance: none; background-image: linear-gradie
 .rt-item.miss { border-left-color: #d0544b; opacity: .7; }
 .rt-item.miss .rt-chk { background: #d0544b; border-color: #d0544b; color: #fff; }
 .rt-item.miss .rt-name { color: var(--muted); }
-.rt-missbtn { color: #d0544b; }
 .rt-late { color: #e3a33b; font-weight: 600; }
 .rt-item.carried:not(.done) { border-left: 3px solid #e3a33b; }
 .rt-edit { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 6px 8px; border-radius: 6px; font-size: 14px; }

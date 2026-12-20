@@ -1718,7 +1718,6 @@ function renderRoutines(){
           '<div class="rt-meta">' + (from ? '<span class="rt-late">' + rtCarryText(from) + "</span>" : "") + (r.time ? "<span>" + r.time + "</span>" : "") + (r.monthDays || r.nth ? "<span>" + rtWhenText(r) + "</span>" : "") +
           rtStreakHtml(r) + "</div></div>" +
           rtNoteBtns(r) +
-          (done || miss || isFuture ? "" : '<button type="button" class="rt-edit rt-missbtn" data-miss="' + r.id + '" title="No la hice" aria-label="Marcar como no hecha">✗</button>') +
           '<button type="button" class="rt-edit" data-mvgroup="' + r.id + '" title="Pasar a otras rutinas (ej. Local)" aria-label="Pasar a otras rutinas">⇄</button>' +
           '<button type="button" class="rt-edit" data-edit="' + r.id + '" aria-label="Editar rutina">✎</button></div>';
       });
@@ -1737,19 +1736,14 @@ $("rtList").addEventListener("click", function(e){
   if(nb){ rtOpenNotes(nb.dataset.rtnote); return; }
   var mv = e.target.closest("[data-mvgroup]");
   if(mv){ rtMoveGroup(mv.dataset.mvgroup); return; }
-  var ms = e.target.closest("[data-miss]");
-  if(ms){
-    var mk = rtKey(rtCur), mid = ms.dataset.miss;
-    rtChange(function(){ (state.routineDone[mk] || (state.routineDone[mk] = {}))[mid] = "x"; });
-    return;
-  }
   var it = e.target.closest(".rt-item"); if(!it || it.classList.contains("locked") || it.classList.contains("rta-item")) return;
   var k = rtKey(rtCur), id = it.dataset.id;
   var r = state.routines.filter(function(x){ return x.id === id; })[0];
   var was = state.routineDone[k] && state.routineDone[k][id] === true, before = r ? rtBest(r) : 0;
   rtChange(function(){
     var m = state.routineDone[k] || (state.routineDone[k] = {});
-    if(m[id]) delete m[id]; else m[id] = true;   // tocar una hecha o una ✗ la deja sin marcar
+    // Cada toque: sin marcar → ✓ hecha → ✗ no hecha → sin marcar.
+    if(m[id] === true) m[id] = "x"; else if(m[id]) delete m[id]; else m[id] = true;
     if(!Object.keys(m).length) delete state.routineDone[k];
   });
   // Superó su récord (y ya había uno que superar): festejarlo.
