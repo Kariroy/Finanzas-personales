@@ -200,6 +200,7 @@ function normalizeData(){
     if(!Array.isArray(r.days)) r.days = [];
     if(typeof r.name !== "string") r.name = "Rutina";
     if(r.carry !== undefined && r.carry !== true) delete r.carry;
+    if(r.carryWeek !== undefined && (r.carryWeek !== true || !r.carry)) delete r.carryWeek;
     if(r.monthDays !== undefined){
       r.monthDays = (Array.isArray(r.monthDays) ? r.monthDays : []).filter(function(n){ return n >= 1 && n <= 31 && n === Math.floor(n); });
       if(!r.monthDays.length) delete r.monthDays;
@@ -1421,9 +1422,11 @@ function rtPrevSched(r, d){
   return null;
 }
 // Si la rutina llega arrastrada a d, devuelve el día del que viene (sin hacer desde entonces); si no, null.
+function rtWeekKey(d){ return rtKey(rtAdd(d, -rtDow(d))); }   // lunes de esa semana
 function rtCarryFrom(r, d){
   if(!r.carry || d > rtToday() || rtOnDay(r, d)) return null;
   var s = rtPrevSched(r, d); if(!s) return null;
+  if(r.carryWeek && rtWeekKey(s) !== rtWeekKey(d)) return null;   // «no pasa de semana»: el domingo se corta
   for(var x = s; x < d; x = rtAdd(x, 1)) if(rtIsDone(x, r) || rtIsMiss(x, r)) return null;   // hecha o marcada ✗: no sigue
   return s;
 }
@@ -1436,6 +1439,7 @@ function rtCovered(r, s){
   for(var i = 1; i <= RT_CARRY_MAX; i++){
     var x = rtAdd(s, i);
     if(x > t || rtOnDay(r, x) || rtIsMiss(x, r)) return false;
+    if(r.carryWeek && rtWeekKey(x) !== rtWeekKey(s)) return false;
     if(rtIsDone(x, r)) return true;
   }
   return false;
@@ -1615,7 +1619,7 @@ function renderRtAll(){
       var sl = RT_SLOTS.filter(function(x){ return x.id === (r.slot || "libre"); })[0];
       return '<div class="rt-item rta-item" data-id="' + r.id + '"><div class="rt-main"><div class="rt-name">' + esc(r.name) + "</div>" +
         '<div class="rt-meta"><span>' + rtSchedText(r) + "</span><span>" + sl.name + "</span>" + (r.time ? "<span>" + r.time + "</span>" : "") +
-        (r.carry ? '<span class="rt-late" title="Si no la hacés, pasa al día siguiente">↪ pasa</span>' : "") +
+        (r.carry ? '<span class="rt-late" title="Si no la hacés, pasa al día siguiente">↪ pasa' + (r.carryWeek ? " (en la semana)" : "") + "</span>" : "") +
         rtStreakHtml(r, true) + "</div></div>" +
         rtNoteBtns(r) +
         '<button type="button" class="rt-edit" data-mvgroup="' + r.id + '" title="Pasar a otras rutinas" aria-label="Pasar a otras rutinas">⇄</button>' +
@@ -2285,7 +2289,7 @@ sortable({ box: $("rtList"), item: "rt-item", not: ".rta-item", group: ".rt-sec"
 } });
 
 // ---------- editor de rutina ----------
-var rtEditing = null, rtEdDays = [], rtEdSlot = "manana", rtEdGroup = "principal", rtEdCarry = false;
+var rtEditing = null, rtEdDays = [], rtEdSlot = "manana", rtEdGroup = "principal", rtEdCarry = 0;   // 0 queda ese día · 1 pasa · 2 pasa, pero no de semana
 // Cómo se repite: "week" (días de la semana), "month" (días del mes) o "nth" (ej. 1.er miércoles).
 var rtEdRep = "week", rtEdMDays = [], rtEdNth = [1], rtEdNthDays = [2];
 function rtPaint(){
@@ -2313,7 +2317,7 @@ function rtPaint(){
   $("rtSlot").innerHTML = RT_SLOTS.map(function(sl){
     return '<button type="button" class="rt-chip' + (sl.id === rtEdSlot ? " on" : "") + '" data-s="' + sl.id + '">' + sl.name + "</button>";
   }).join("");
-  Array.prototype.forEach.call($("rtCarry").children, function(b){ b.classList.toggle("on", (b.dataset.c === "1") === rtEdCarry); });
+  Array.prototype.forEach.call($("rtCarry").children, function(b){ b.classList.toggle("on", +b.dataset.c === rtEdCarry); });
 }
 function rtOpen(id){
   var r = id ? state.routines.filter(function(x){ return x.id === id; })[0] : null;
@@ -2328,7 +2332,7 @@ function rtOpen(id){
   rtEdNthDays = r && r.nth ? r.nth.d.slice() : [2];
   rtEdSlot = r ? r.slot || "libre" : "manana";
   rtEdGroup = r ? r.group || RT_MAIN : rtGroupCur();
-  rtEdCarry = !!(r && r.carry);
+  rtEdCarry = r && r.carry ? (r.carryWeek ? 2 : 1) : 0;
   $("rtDel").hidden = !r;
   $("rtErr").textContent = "";
   rtPaint();
@@ -2370,7 +2374,7 @@ $("rtSlot").addEventListener("click", function(e){
 });
 $("rtCarry").addEventListener("click", function(e){
   var b = e.target.closest("[data-c]"); if(!b) return;
-  rtEdCarry = b.dataset.c === "1"; rtPaint();
+  rtEdCarry = +b.dataset.c; rtPaint();
 });
 $("rtSave").addEventListener("click", function(){
   var name = $("rtName").value.replace(/\s+/g, " ").trim();
@@ -2383,10 +2387,11 @@ $("rtSave").addEventListener("click", function(){
   if(rtEdRep === "month") data.monthDays = rtEdMDays.slice().sort(function(a, b){ return a - b; });
   if(rtEdRep === "nth") data.nth = { n: rtEdNth.slice(), d: rtEdNthDays.slice().sort() };
   if(rtEdCarry) data.carry = true;
+  if(rtEdCarry === 2) data.carryWeek = true;
   var r = rtEditing;
   rtClose();
   rtChange(function(){
-    if(r){ Object.assign(r, data); if(rtEdRep !== "month") delete r.monthDays; if(rtEdRep !== "nth") delete r.nth; if(!rtEdCarry) delete r.carry; }
+    if(r){ Object.assign(r, data); if(rtEdRep !== "month") delete r.monthDays; if(rtEdRep !== "nth") delete r.nth; if(!rtEdCarry) delete r.carry; if(rtEdCarry !== 2) delete r.carryWeek; }
     else { data.id = uid(); data.created = rtKey(rtToday()); state.routines.push(data); }
   });
 });
