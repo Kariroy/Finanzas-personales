@@ -927,8 +927,9 @@ main{ padding-bottom:160px; }
 .th-btn.active{ color:var(--accent); }
 .th-caret{ font-size:0.7rem; }
 .mov-table td{ padding:10px 0; border-bottom:1px solid var(--border); vertical-align:top; }
-.mov-table tbody tr[data-id]{ cursor:pointer; }
-.mov-table tbody tr[data-id]:active{ background:var(--surface-2); }
+.mov-table tbody tr[data-id], .mov-table tbody tr[data-debt]{ cursor:pointer; }
+.mov-table tbody tr[data-id]:active, .mov-table tbody tr[data-debt]:active{ background:var(--surface-2); }
+.mov-table tr.is-record{ opacity:0.55; }
 .c-date{ color:var(--ink-soft); font-size:0.82rem; white-space:nowrap; }
 .c-cat{ min-width:0; padding-right:8px !important; }
 .c-cat-name{ display:flex; align-items:center; gap:7px; font-weight:600; }

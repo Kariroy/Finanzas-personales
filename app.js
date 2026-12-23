@@ -225,7 +225,8 @@
             description: r.description || "", categoryId: r.category_id,
             creditor: side(r.creditor_user, r.creditor_name),
             debtor: side(r.debtor_user, r.debtor_name),
-            note: r.note || "", settlesId: r.settles_id || null, ignored: !!r.ignored
+            note: r.note || "", settlesId: r.settles_id || null, ignored: !!r.ignored,
+            authorName: r.created_by && r.created_by !== user.id ? (userNames[r.created_by] || "Otro") : null
           };
         }),
         members: [{id:"me", name:myName}].concat(
@@ -1627,7 +1628,7 @@
       card.addEventListener("click", function(){ openGroupScreen(card.getAttribute("data-group")); });
     });
     var oc = document.getElementById("otherCard");
-    if(oc) oc.addEventListener("click", function(){ renderOtherScreen(); openScreen(otherScreen); });
+    if(oc) oc.addEventListener("click", function(){ resetTable("other"); renderOtherScreen(); openScreen(otherScreen); });
     var cta = document.getElementById("emptyGroupCta");
     if(cta) cta.addEventListener("click", openSettings);
   }
@@ -1636,7 +1637,7 @@
   // ---------------- tabla de movimientos con filtros tipo Excel ----------------
   // Cada tabla guarda sus filtros: meses y categorías elegidos (null = todos) y el orden por total.
   var tables = {};
-  var PAGO_CAT = "__pago";
+  var PAGO_CAT = "__pago", LOAN_CAT = "__prestamo";
   var MONTHS_ABBR = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
   // Filtros extra (en la línea del encabezado: Fecha, Anotó, Pagó, Categoría, Grupo, Tipo): quién pagó, quién lo anotó y en qué grupo.
   var EXTRA_FILTERS = [{col:"type", key:"types", label:"Tipo"}, {col:"payer", key:"payers", label:"Pagó"}, {col:"author", key:"authors", label:"Anotó"}, {col:"group", key:"groups", label:"Grupo"}];
@@ -1654,11 +1655,11 @@
         amount: usd ? m.amount * rate : m.amount, status:"ingreso", cls:"income"};
     });
   }
-  function catLabel(catId){ return catId === PAGO_CAT ? "Pago" : catId === INCOME_CAT ? "Ingreso" : categoryName(catId); }
-  function catColor(catId){ return catId === PAGO_CAT ? "var(--warn)" : catId === INCOME_CAT ? "var(--income)" : categoryColorVar(catId); }
+  function catLabel(catId){ return catId === PAGO_CAT ? "Pago" : catId === LOAN_CAT ? "Préstamo" : catId === INCOME_CAT ? "Ingreso" : categoryName(catId); }
+  function catColor(catId){ return catId === PAGO_CAT ? "var(--warn)" : catId === LOAN_CAT ? "var(--ink-soft)" : catId === INCOME_CAT ? "var(--income)" : categoryColorVar(catId); }
   function dayLabel(d){ var p = d.split("-").map(Number); return p[2] + " " + MONTHS_ABBR[p[1]-1]; }
 
-  // rows: [{id, date, catId, title, extra, amount, status, cls, isPago}]
+  // rows: [{id, date, catId, title, extra, amount, status, cls, isPago}] (debtId en vez de id: abre la edición de Pagué del otro)
   // Debajo del nombre: la categoría (si el nombre no es ya la categoría) y datos extra.
   function subLine(r){
     var parts = [];
@@ -1705,7 +1706,7 @@
       thBtn("cat", "Categoría", !!st.cats) + extraBtn("group") + extraBtn("type");
     var oldLine = el.querySelector(".th-line"), lineScroll = oldLine ? oldLine.scrollLeft : 0;
     var body = shown.map(function(r){
-      return '<tr'+(r.id ? ' data-id="'+esc(r.id)+'"' : '')+'>' +
+      return '<tr'+(r.id ? ' data-id="'+esc(r.id)+'"' : r.debtId ? ' data-debt="'+esc(r.debtId)+'"' : '')+(r.record ? ' class="is-record"' : '')+'>' +
         '<td class="c-date">'+dayLabel(r.date)+'</td>' +
         '<td class="c-cat"><div class="c-cat-name"><span class="c-dot" style="background:'+catColor(r.catId)+'"></span>'+esc(r.title || catLabel(r.catId))+'</div>' +
           (subLine(r) ? '<div class="c-desc">'+esc(subLine(r))+'</div>' : '') + '</td>' +
@@ -1747,6 +1748,7 @@
     el.querySelectorAll("tr[data-id]").forEach(function(tr){
       tr.addEventListener("click", function(){ openExpenseDetail(tr.getAttribute("data-id")); });
     });
+    bindDebtRows(el);
     var clr = el.querySelector("[data-clear]");
     if(clr) clr.addEventListener("click", function(){ var s0 = tableState(tid).sort; resetTable(tid); tableState(tid).sort = s0; rerender(); });
   }
@@ -1776,6 +1778,7 @@
       rows.forEach(function(r){ cats[r.catId] = true; });
       items = allCategories().filter(function(c){ return cats[c.id]; }).map(function(c){ return {value:c.id, label:c.name}; });
       if(cats[PAGO_CAT]) items.push({value:PAGO_CAT, label:"Pago"});
+      if(cats[LOAN_CAT]) items.push({value:LOAN_CAT, label:"Préstamo"});
       if(cats[INCOME_CAT]) items.push({value:INCOME_CAT, label:"Ingreso"});
       selected = st.cats;
     }
@@ -2233,13 +2236,19 @@
     }).join("");
     el.querySelectorAll("[data-person]").forEach(function(b){ b.addEventListener("click", function(){ openPersonScreen(b.getAttribute("data-person")); }); });
     var bds = {};
-    var rows = (state.debts || []).slice().sort(function(x, y){ return y.date.localeCompare(x.date); });
-    var mov = document.getElementById("otherMovements");
-    mov.innerHTML = rows.map(function(d){
-      var k = personKey(otherSide(d));
-      return debtRowHTML(d, bds[k] || (bds[k] = debtBreakdown(k)));
-    }).join("") || '<div class="empty-state">Todavía no hay nada.</div>';
-    bindDebtRows(mov);
+    var rows = (state.debts || []).map(function(d){
+      var k = personKey(otherSide(d)), st = debtStatus(d, bds[k] || (bds[k] = debtBreakdown(k)));
+      var pago = d.kind === "pago", payer = pago ? d.debtor : d.creditor, target = pago && d.settlesId ? debtById(d.settlesId) : null;
+      var extra = pago ? (d.debtor.me ? "Vos → " + d.creditor.name : d.debtor.name + " → vos") + (target ? " · por “" + debtTitle(target) + "”" : "")
+        : d.creditor.me ? "pagaste algo de " + d.debtor.name : "pagó " + d.creditor.name;
+      if(d.kind === "prestamo") extra = d.creditor.me ? "le prestaste a " + d.debtor.name : d.creditor.name + " te prestó";
+      if(d.note) extra += " · " + d.note;
+      return {debtId:d.id, date:d.date, isPago:pago, record:st.record, amount:d.amount, title:debtTitle(d), extra:extra,
+        catId: pago ? PAGO_CAT : d.kind === "prestamo" ? LOAN_CAT : d.categoryId || "cat-otros",
+        status: st.left ? "queda " + money(st.left) : st.text, cls:st.cls,
+        payer: payer.me ? "Vos" : payer.name, author: d.authorName || "Vos"};
+    });
+    renderMovTable(document.getElementById("otherMovements"), "other", rows, renderOtherScreen);
   }
   document.getElementById("otherScreenBack").addEventListener("click", function(){ goBack(); });
   document.getElementById("otherScreenAdd").addEventListener("click", function(){ openNewExpense(OTHER); });
@@ -2339,6 +2348,15 @@
   document.getElementById("personScreenBack").addEventListener("click", function(){ goBack(); });
   document.getElementById("personAddDebt").addEventListener("click", function(){ openDebtForm(null, currentPersonKey); });
 
+  // Estado de una deuda: te debe / le debés / saldada / registro; left = lo que queda si se pagó una parte.
+  function debtStatus(d, bd){
+    if(!counts(d)) return {text:"registro", cls:"settled", record:true};
+    if(d.kind === "pago") return {text:"pago", cls:""};
+    var it = bd && bd.byId[d.id], mine = debtEffect(d) > 0;
+    if(it && it.remaining < 1) return {text:"saldada", cls:"settled"};
+    return {text: mine ? "te debe" : "le debés", cls: mine ? "positive" : "negative",
+      left: it && it.remaining < d.amount - 0.004 ? it.remaining : 0};
+  }
   function debtRowHTML(d, bd){
     var other = otherSide(d).name;
     var title = debtTitle(d);
@@ -2348,14 +2366,8 @@
     else sub = d.debtor.me ? "Le pagaste a " + other : other + " te pagó";
     var target = d.kind === "pago" && d.settlesId ? debtById(d.settlesId) : null;
     if(target) sub += " · por “" + debtTitle(target) + "”";
-    var eff = debtEffect(d);
-    var status = d.kind === "pago" ? "pago" : (eff > 0 ? "te debe" : "le debés");
-    var cls = d.kind === "pago" ? "" : (eff > 0 ? "positive" : "negative");
-    var it = bd && bd.byId[d.id];
-    var record = !counts(d);
-    if(record){ status = "registro"; cls = "settled"; }
-    else if(it && it.remaining < 1){ status = "saldada"; cls = "settled"; }
-    else if(it && it.remaining < d.amount - 0.004) status += " · queda " + money(it.remaining);
+    var st = debtStatus(d, bd), record = st.record, cls = st.cls;
+    var status = st.text + (st.left ? " · queda " + money(st.left) : "");
     var dot = d.kind === "pago" ? "var(--warn)" : (d.kind === "gasto" ? categoryColorVar(d.categoryId) : "var(--ink-soft)");
     return '<div class="ledger-row'+(record ? " is-record" : "")+'" data-debt="'+esc(d.id)+'">' +
       ledgerDateHTML(d.date) +
