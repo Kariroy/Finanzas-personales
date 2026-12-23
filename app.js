@@ -153,7 +153,8 @@
       sb.from("fin_settings").select("*").maybeSingle(),
       sb.from("fin_accounts").select("id,name,kind,currency,archived,sort").order("sort").order("created_at"),
       sb.from("fin_links").select("ref_kind,ref_id,account_id,installments").eq("ref_kind", "expense"),
-      sb.from("fin_movements").select("id,kind,date,amount,currency,category,description").eq("kind", "ingreso")
+      sb.from("fin_movements").select("id,kind,date,amount,currency,category,description").eq("kind", "ingreso"),
+      sb.from("friends").select("*").order("created_at")
     ]).then(function(res){
       // Si mientras tanto se guardó (o se está guardando) algo, estos datos pueden ser viejos.
       if(gen !== writeGen || pendingWrites > 0){ var stale = new Error("stale"); stale.stale = true; throw stale; }
@@ -172,6 +173,8 @@
                        : {enabled:false, usdRate:40, incomeCategories:INCOME_CATS}
         };
       }
+      // Amigos también es opcional (supabase/16-amigos.sql).
+      var friendRows = res[9].error ? null : res[9].data;
       res = res.slice(0, 5);
       // Las deudas son opcionales: si la tabla todavía no existe (falta correr
       // supabase/5-deudas.sql), la app sigue funcionando sin ellas.
@@ -197,6 +200,12 @@
       memberRows.forEach(function(m){
         if(m.user_id && m.user_id !== user.id && !userNames[m.user_id]) userNames[m.user_id] = m.name;
       });
+      // Amigos aceptados: también son personas conocidas aunque no compartan grupo.
+      (friendRows || []).forEach(function(r){
+        if(r.status !== "accepted") return;
+        var mine = r.requester === user.id, uid2 = mine ? r.addressee : r.requester;
+        if(uid2 && !userNames[uid2]) userNames[uid2] = (mine ? r.addressee_name : r.requester_name) || "—";
+      });
       function side(userId, name){
         if(userId === user.id) return {me:true};
         if(userId) return {user:userId, name:userNames[userId] || name || "—"};
@@ -204,6 +213,11 @@
       }
 
       state = {
+        friends: friendRows && friendRows.map(function(r){
+          var mine = r.requester === user.id;
+          return {id:r.id, mine:mine, pending:r.status === "pending", email:r.email,
+            user: mine ? r.addressee : r.requester, name: mine ? r.addressee_name : r.requester_name};
+        }),
         people: Object.keys(userNames).map(function(uid){ return {user:uid, name:userNames[uid]}; }),
         debts: res[4].data.map(function(r){
           return {
@@ -392,6 +406,7 @@
       if(m.id === "me") return;
       add(m.userId ? {user:m.userId, name:m.name} : {name:m.name});
     });
+    (state.people || []).forEach(function(p){ add({user:p.user, name:p.name}); });
     (state.debts || []).forEach(function(d){ add(otherSide(d)); });
     return list;
   }
@@ -752,7 +767,7 @@
 
   function refreshCategoryOptions(){
     var prev = categoriaSel.value;
-    var list = categoriesFor(withSelect.value || "individual");
+    var list = categoriesFor(withSelect.value && withSelect.value !== OTHER ? withSelect.value : "individual");
     // si el gasto que se edita tiene una categoría que no está en la lista, se agrega para no perderla
     if(prev && !list.some(function(c){ return c.id === prev; }) && allCategories().some(function(c){ return c.id === prev; })){
       list = list.concat([{id:prev, name:categoryName(prev)}]);
@@ -763,10 +778,64 @@
   }
   function populateFormSelects(){
     var opts = [{id:"individual", name:"Personal"}].concat(
-      state.groups.map(function(g){ return {id:g.id, name:g.name}; })
+      state.groups.map(function(g){ return {id:g.id, name:g.name}; }), [{id:OTHER, name:"Pagué del otro"}]
     );
+    fillOtherPeople();
     fillSelect(withSelect, opts, function(o){return o.id;}, function(o){return o.name;});
     onWithChange();
+  }
+
+  // ---- "Pagué del otro": lo que uno pagó y era 100% del otro. Se guarda en debts (kind "gasto"),
+  // así no entra en los números de ningún grupo; a quien le corresponde le cuenta en su Personal.
+  var OTHER = "__otro", NEW_PERSON = "__nueva";
+  var otherPersonSel = document.getElementById("otherPerson");
+  var otherPersonName = document.getElementById("otherPersonName");
+  var otherDirSeg = document.getElementById("otherDirSeg");
+  function otherPaidByMe(){ return otherDirSeg.querySelector(".selected").getAttribute("data-dir") === "yo"; }
+  function fillOtherPeople(){
+    var prev = otherPersonSel.value;
+    var opts = peopleOptions().map(function(p){ return {id:p.key, name:p.side.name, acc:!!p.side.user}; })
+      .sort(function(x, y){ return (y.acc ? 1 : 0) - (x.acc ? 1 : 0); })
+      .concat([{id:NEW_PERSON, name:"Otra persona…"}]);
+    fillSelect(otherPersonSel, opts, function(o){ return o.id; }, function(o){ return o.name; });
+    if(opts.some(function(o){ return o.id === prev; }) && prev !== NEW_PERSON || (prev === NEW_PERSON && otherPersonName.value)) otherPersonSel.value = prev;
+    syncOtherLabels();
+  }
+  function syncOtherLabels(){
+    var isNew = otherPersonSel.value === NEW_PERSON;
+    otherPersonName.hidden = !isNew;
+    var o = otherPersonSel.options[otherPersonSel.selectedIndex];
+    var name = isNew ? (otherPersonName.value.trim() || "la otra persona") : (o ? o.textContent : "").split(" ")[0];
+    otherDirSeg.querySelector('[data-dir="yo"]').textContent = "Pagué algo de " + name;
+    otherDirSeg.querySelector('[data-dir="el"]').textContent = name.charAt(0).toUpperCase() + name.slice(1) + " pagó algo mío";
+    document.getElementById("otherHint").textContent = otherPaidByMe()
+      ? "Te lo debe. No cuenta como gasto tuyo."
+      : "Se lo debés. Cuenta como gasto tuyo en Personal.";
+  }
+  otherPersonSel.addEventListener("change", function(){ syncOtherLabels(); if(otherPersonSel.value === NEW_PERSON) otherPersonName.focus(); });
+  otherPersonName.addEventListener("input", syncOtherLabels);
+  otherDirSeg.querySelectorAll("button").forEach(function(b){
+    b.addEventListener("click", function(){
+      otherDirSeg.querySelectorAll("button").forEach(function(x){ x.classList.toggle("selected", x === b); });
+      syncOtherLabels();
+    });
+  });
+  // Guarda el formulario de gasto como "Pagué del otro". Devuelve false si falta la persona.
+  function saveOtherExpense(base){
+    var other;
+    if(otherPersonSel.value === NEW_PERSON){
+      var n = otherPersonName.value.trim();
+      if(!n){ showToast("Poné el nombre de la persona"); otherPersonName.focus(); return false; }
+      other = {name:n};
+    } else {
+      var p = peopleOptions().filter(function(x){ return x.key === otherPersonSel.value; })[0];
+      if(!p){ showToast("Elegí una persona"); return false; }
+      other = p.side;
+    }
+    var me = {me:true}, iPaid = otherPaidByMe();
+    saveDebt(Object.assign({id:uid(), kind:"gasto", note:"", settlesId:null, creditor: iPaid ? me : other, debtor: iPaid ? other : me}, base), false);
+    if(other.name && !other.user){ fillOtherPeople(); otherPersonSel.value = personKey(other); otherPersonName.value = ""; syncOtherLabels(); }
+    return true;
   }
 
   function defaultSplitForGroup(groupId){
@@ -776,7 +845,8 @@
   function onWithChange(){
     var val = withSelect.value;
     refreshCategoryOptions();
-    if(val === "individual"){
+    document.getElementById("otherPayBox").hidden = val !== OTHER;
+    if(val === "individual" || val === OTHER){
       currentSplit = null;
       splitSummaryRow.classList.remove("show");
     } else {
@@ -910,7 +980,7 @@
     cantidadInput.value = "";
     descripcionInput.value = "";
     fechaInput.value = todayStr();
-    withSelect.value = (groupId && groupById(groupId)) ? groupId : "individual";
+    withSelect.value = (groupId === OTHER || (groupId && groupById(groupId))) ? groupId : "individual";
     onWithChange();
     payInst.value = "1";
     updatePayRow();
@@ -952,6 +1022,17 @@
       description: descripcionInput.value.trim(),
       categoryId: categoriaSel.value
     };
+
+    if(withSelect.value === OTHER){
+      if(!saveOtherExpense(base)) return;
+      // Un gasto ya cargado que se pasa a "Pagué del otro" sale de donde estaba.
+      if(editing) removeExpense(editing.id);
+      if(isScreenOpen(expenseScreen)) goBack();
+      else { resetForm(OTHER); focusAmount(); }
+      showToast("Guardado en Pagué del otro");
+      renderAll();
+      return;
+    }
 
     var exp = Object.assign({
       id: editing ? editing.id : uid(),
@@ -1439,6 +1520,7 @@
   function avatarHTML(groupId, extraCls){
     var cls = "group-avatar" + (extraCls ? " " + extraCls : "");
     if(groupId === PERSONAL) return '<div class="'+cls+' personal">'+PERSON_ICON+'</div>';
+    if(groupId === OTHER) return '<div class="'+cls+' ghost">⇆</div>';
     var idx = state.groups.findIndex(function(g){ return g.id === groupId; });
     var g = state.groups[idx];
     var letter = g ? (g.name.trim().charAt(0) || "?").toUpperCase() : "?";
@@ -1484,12 +1566,24 @@
     // Arriba los individuales (Personal y los grupos donde estás solo); después, bajo una raya, los compartidos.
     var cards = [groupCardHTML(PERSONAL, "Personal", sumAmounts(expensesOf(PERSONAL).filter(inMonth)), null)];
     var shared = [];
-    var totalNet = 0, withOthers = 0;
+    var fmap = friendsMap();
+    var people = Object.keys(fmap).map(function(k){ return fmap[k]; });
+    var totalNet = people.reduce(function(s, p){ return s + p.net; }, 0), withOthers = people.length;
     state.groups.forEach(function(g){
       var html = groupCardHTML(g.id, g.name, sumAmounts(expensesOf(g.id).filter(inMonth)), g.memberIds.length > 1 ? balanceLine(g.id) : null);
-      if(g.memberIds.length > 1){ totalNet += myNet(g.id); withOthers++; shared.push(html); }
+      if(g.memberIds.length > 1) shared.push(html);
       else cards.push(html);
     });
+    // "Pagué del otro" aparece solo, cuando hay algo anotado ahí.
+    if((state.debts || []).length){
+      var nets = otherTotals();
+      shared.push('<button type="button" class="group-card" id="otherCard">' + avatarHTML(OTHER) +
+        '<div class="group-card-main"><div class="group-card-name">Pagué del otro</div>' +
+        (nets.toMe >= 1 ? '<div class="group-card-balance positive">Te deben '+money(nets.toMe)+'</div>' : '') +
+        (nets.iOwe >= 1 ? '<div class="group-card-balance negative">Debés '+money(nets.iOwe)+'</div>' : '') +
+        (nets.toMe < 1 && nets.iOwe < 1 ? '<div class="group-card-balance">Al día</div>' : '') +
+        '</div><span class="chevron">›</span></button>');
+    }
     if(shared.length) cards.push('<div class="group-divider"><span>Grupos compartidos</span></div>');
     cards = cards.concat(shared);
     if(state.groups.length === 0){
@@ -1511,13 +1605,29 @@
     else if(totalNet > 0) head = 'En general, te deben <span class="positive">'+money(totalNet)+'</span>';
     else head = 'En general, debés <span class="negative">'+money(-totalNet)+'</span>';
     var sub = withOthers === 0 ? '' : '<div class="overview-sub">Tus gastos de '+monthName(ym)+': '+money(myMonth)+'</div>';
-    document.getElementById("overview").innerHTML = '<div class="overview-head">'+head+'</div>' + sub;
+    // Quién: una línea por persona, juntando los grupos y "Pagué del otro".
+    var who = people.filter(function(p){ return Math.abs(p.net) >= 1; })
+      .sort(function(x, y){ return Math.abs(y.net) - Math.abs(x.net); })
+      .map(function(p){
+        var t = netText(p.side.name, p.net);
+        return '<button type="button" class="who-row" data-person="'+esc(p.key)+'"><span class="'+t.cls+'">'+esc(t.text)+'</span><span class="chevron">›</span></button>';
+      }).join("");
+    var asks = (state.friends || []).filter(function(f){ return f.pending && !f.mine; }).map(function(f){
+      return '<div class="friend-ask"><span><strong>'+esc(f.name)+'</strong> quiere agregarte como amigo</span>' +
+        '<button type="button" class="btn-ghost small-btn" data-accept="'+esc(f.id)+'">Aceptar</button></div>';
+    }).join("");
+    var ov = document.getElementById("overview");
+    ov.innerHTML = asks + '<div class="overview-head">'+head+'</div>' + (who ? '<div class="who-list">'+who+'</div>' : '') + sub;
+    ov.querySelectorAll("[data-person]").forEach(function(b){ b.addEventListener("click", function(){ openPersonScreen(b.getAttribute("data-person")); }); });
+    bindAccept(ov);
 
     var list = document.getElementById("groupList");
     list.innerHTML = cards.join("");
     list.querySelectorAll(".group-card[data-group]").forEach(function(card){
       card.addEventListener("click", function(){ openGroupScreen(card.getAttribute("data-group")); });
     });
+    var oc = document.getElementById("otherCard");
+    if(oc) oc.addEventListener("click", function(){ renderOtherScreen(); openScreen(otherScreen); });
     var cta = document.getElementById("emptyGroupCta");
     if(cta) cta.addEventListener("click", openSettings);
   }
@@ -2028,7 +2138,7 @@
   function friendParts(f, detailed){
     var parts = f.parts.map(function(p){ return {label:p.name, net:p.net, groupId:p.groupId, memberId:p.memberId}; });
     if(!f.debtCount) return parts;
-    if(!detailed){ parts.push({label:"Sin grupo", net:f.debtNet, direct:true}); return parts; }
+    if(!detailed){ parts.push({label:"Pagué del otro", net:f.debtNet, direct:true}); return parts; }
     var bd = debtBreakdown(f.key);
     bd.items.filter(function(it){ return it.remaining >= 1; }).reverse().forEach(function(it){
       parts.push({label:debtTitle(it.debt), sub:shortDate(it.debt.date), net:it.sign * it.remaining, direct:true, debtId:it.debt.id});
@@ -2097,6 +2207,125 @@
     list.querySelectorAll(".group-card[data-person]").forEach(function(card){
       card.addEventListener("click", function(){ openPersonScreen(card.getAttribute("data-person")); });
     });
+  }
+
+  // ---------------- pantalla "Pagué del otro" ----------------
+  var otherScreen = document.getElementById("otherScreen");
+  function otherTotals(){
+    var map = friendsMap(), r = {toMe:0, iOwe:0, people:[]};
+    Object.keys(map).forEach(function(k){
+      var p = map[k];
+      if(!p.debtCount) return;
+      r.people.push(p);
+      if(p.debtNet >= 1) r.toMe += p.debtNet; else if(p.debtNet <= -1) r.iOwe -= p.debtNet;
+    });
+    r.people.sort(function(x, y){ return Math.abs(y.debtNet) - Math.abs(x.debtNet); });
+    return r;
+  }
+  function renderOtherScreen(){
+    var people = otherTotals().people.filter(function(p){ return Math.abs(p.debtNet) >= 1; });
+    var el = document.getElementById("otherPeople");
+    el.innerHTML = people.length === 0 ? '<div class="empty-state">Están todos al día.</div>' : people.map(function(p){
+      var t = shortNet(p.debtNet);
+      return '<button type="button" class="pick-row" data-person="'+esc(p.key)+'">' + personAvatarHTML(p.side, "small") +
+        '<span class="pick-main"><span class="pick-name">'+esc(p.side.name)+'</span><span class="'+t.cls+'">'+esc(t.text)+'</span></span><span class="chevron">›</span></button>';
+    }).join("");
+    el.querySelectorAll("[data-person]").forEach(function(b){ b.addEventListener("click", function(){ openPersonScreen(b.getAttribute("data-person")); }); });
+    var bds = {};
+    var rows = (state.debts || []).slice().sort(function(x, y){ return y.date.localeCompare(x.date); });
+    var mov = document.getElementById("otherMovements");
+    mov.innerHTML = rows.map(function(d){
+      var k = personKey(otherSide(d));
+      return debtRowHTML(d, bds[k] || (bds[k] = debtBreakdown(k)));
+    }).join("") || '<div class="empty-state">Todavía no hay nada.</div>';
+    bindDebtRows(mov);
+  }
+  document.getElementById("otherScreenBack").addEventListener("click", function(){ goBack(); });
+  document.getElementById("otherScreenAdd").addEventListener("click", function(){ openNewExpense(OTHER); });
+  function bindDebtRows(el){
+    el.querySelectorAll("[data-debt]").forEach(function(row){
+      row.addEventListener("click", function(){
+        var d = debtById(row.getAttribute("data-debt"));
+        if(!d) return;
+        if(d.kind === "pago"){
+          askDelete("¿Eliminar este pago?", function(){ deleteDebt(d.id); renderAll(); showToast("Pago eliminado"); });
+        } else {
+          openDebtForm(d);
+        }
+      });
+    });
+  }
+
+  // ---------------- amigos (por email) ----------------
+  var friendsModal = document.getElementById("friendsModal");
+  function friendRpc(fn, args, okMsg){
+    return sb.rpc(fn, args).then(function(r){
+      if(r.error) throw r.error;
+      showToast(typeof okMsg === "function" ? okMsg(r.data) : okMsg);
+      return refresh();
+    }).then(function(){ if(!friendsModal.hidden) renderFriends(); return true; }).catch(function(err){
+      console.error(err);
+      var m = err.message || "";
+      showToast(/inválido|propio|pendientes|encontrada|ocupado/.test(m) ? m : "No se pudo completar. Probá de nuevo.");
+      return false;
+    });
+  }
+  function bindAccept(el){
+    el.querySelectorAll("[data-accept]").forEach(function(b){
+      b.addEventListener("click", function(){ friendRpc("friend_accept", {request_id:b.getAttribute("data-accept"), my_name:memberName("me")}, "Ya son amigos"); });
+    });
+  }
+  function renderFriends(){
+    var fr = state.friends || [];
+    function row(name, sub, btn){
+      return '<div class="pick-row">' + personAvatarHTML({name:name}, "small") +
+        '<span class="pick-main"><span class="pick-name">'+esc(name)+'</span><span class="pick-sub">'+esc(sub)+'</span></span>' + btn + '</div>';
+    }
+    function del(f, label){ return '<button type="button" class="btn-ghost small-btn" data-unfriend="'+esc(f.id)+'">'+label+'</button>'; }
+    var html = fr.filter(function(f){ return f.pending && !f.mine; }).map(function(f){
+      return row(f.name, "Quiere agregarte", '<button type="button" class="btn-ghost small-btn" data-accept="'+esc(f.id)+'">Aceptar</button>' + del(f, "Rechazar"));
+    }).join("");
+    html += (state.people || []).map(function(p){
+      var f = fr.filter(function(x){ return !x.pending && x.user === p.user; })[0];
+      return row(p.name, f ? "Amigo" : "Comparten un grupo", f ? del(f, "Quitar") : "");
+    }).join("");
+    html += fr.filter(function(f){ return f.pending && f.mine; }).map(function(f){
+      return row(f.email, "Solicitud enviada", del(f, "Cancelar"));
+    }).join("");
+    var el = document.getElementById("friendsList");
+    el.innerHTML = html || '<div class="empty-state">Todavía no agregaste a nadie.</div>';
+    bindAccept(el);
+    el.querySelectorAll("[data-unfriend]").forEach(function(b){
+      b.addEventListener("click", function(){
+        var id = b.getAttribute("data-unfriend");
+        state.friends = state.friends.filter(function(f){ return f.id !== id; });
+        renderFriends(); renderGroupList();
+        persist(function(){ return sb.from("friends").delete().eq("id", id); });
+      });
+    });
+  }
+  document.getElementById("friendsOpenBtn").addEventListener("click", function(){
+    if(!REMOTE || !state.friends){ showToast(REMOTE ? "Falta correr supabase/16-amigos.sql" : "Los amigos funcionan con tu cuenta en la nube"); return; }
+    document.getElementById("friendEmail").value = "";
+    renderFriends();
+    friendsModal.hidden = false;
+  });
+  document.getElementById("friendsClose").addEventListener("click", function(){ friendsModal.hidden = true; });
+  friendsModal.addEventListener("click", function(ev){ if(ev.target === friendsModal) friendsModal.hidden = true; });
+  document.getElementById("friendForm").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var inp = document.getElementById("friendEmail"), mail = inp.value.trim();
+    if(!mail){ showToast("Poné el email"); return; }
+    friendRpc("friend_request", {friend_email:mail, my_name:memberName("me")}, function(r){ return r === "accepted" ? "Ya son amigos" : "Solicitud enviada"; })
+      .then(function(ok){ if(ok) inp.value = ""; });
+  });
+  // Botoncitos con las personas que se pueden sumar a un grupo.
+  function personChips(people, attrs){
+    return people.map(function(p){ return '<button type="button" class="person-chip" data-user="'+esc(p.user)+'"'+(attrs || "")+'>'+esc(p.name)+'</button>'; }).join("");
+  }
+  function addContact(gid, uid2, memberId){
+    var p = state.people.filter(function(x){ return x.user === uid2; })[0];
+    return {gid:gid, contact:uid2, contact_name:p ? p.name : null, pending_member:memberId || null};
   }
 
   // ---------------- pantalla de una persona ----------------
@@ -2195,19 +2424,9 @@
     var movEl = document.getElementById("personMovements");
     var bd = debtBreakdown(key);
     movEl.innerHTML = rows.length === 0
-      ? '<div class="empty-state">No hay deudas fuera de grupo con '+esc(side.name)+'.</div>'
+      ? '<div class="empty-state">No hay nada en Pagué del otro con '+esc(side.name)+'.</div>'
       : rows.map(function(d){ return debtRowHTML(d, bd); }).join("");
-    movEl.querySelectorAll("[data-debt]").forEach(function(row){
-      row.addEventListener("click", function(){
-        var d = debtById(row.getAttribute("data-debt"));
-        if(!d) return;
-        if(d.kind === "pago"){
-          askDelete("¿Eliminar este pago?", function(){ deleteDebt(d.id); renderAll(); showToast("Pago eliminado"); });
-        } else {
-          openDebtForm(d);
-        }
-      });
-    });
+    bindDebtRows(movEl);
   }
 
   // ---------------- anotar / editar deuda ----------------
@@ -2427,6 +2646,20 @@
       return '<div class="field"><label>Integrante (todavía no se unió)</label>' +
         '<input type="text" maxlength="40" data-member="'+esc(id)+'" value="'+esc(memberName(id))+'"></div>';
     }).join("");
+    var free = REMOTE && state.friends ? (state.people || []).filter(function(p){
+      return !g.memberIds.some(function(id){ var m = memberObj(id); return m && m.userId === p.user; });
+    }) : [];
+    if(free.length){
+      document.getElementById("groupEditMembers").innerHTML += editable.map(function(id){
+        return '<div class="field"><label>'+esc(memberName(id))+' es…</label><div class="person-chips">'+personChips(free, ' data-as="'+esc(id)+'"')+'</div></div>';
+      }).join("") + '<div class="field"><label>Agregar al grupo</label><div class="person-chips">'+personChips(free)+'</div></div>';
+      document.querySelectorAll("#groupEditMembers .person-chip").forEach(function(b){
+        b.addEventListener("click", function(){
+          groupEditModal.hidden = true;
+          friendRpc("add_contact_to_group", addContact(groupId, b.getAttribute("data-user"), b.getAttribute("data-as")), b.textContent + " ya está en el grupo");
+        });
+      });
+    }
     var n = expensesOf(groupId).length + state.settlements.filter(function(st){ return st.groupId === groupId; }).length;
     var del = document.getElementById("groupDeleteBtn");
     del.disabled = !canDeleteGroup(g);
@@ -2594,7 +2827,8 @@
   var DEBT_OPTION = "__deuda";
   function openPickGroup(){
     var items = [{id:PERSONAL, name:"Personal", sub:"Solo tus gastos"}].concat(
-      state.groups.map(function(g){ return {id:g.id, name:g.name, sub:membersText(g)}; })
+      state.groups.map(function(g){ return {id:g.id, name:g.name, sub:membersText(g)}; }),
+      [{id:OTHER, name:"Pagué del otro", sub:"Uno pagó algo que era todo del otro"}]
     );
     var list = document.getElementById("pickGroupList");
     list.innerHTML = items.map(function(it){
@@ -2953,6 +3187,11 @@
   var newGroupModal = document.getElementById("newGroupModal");
   document.getElementById("newGroupOpenBtn").addEventListener("click", function(){
     ["ngName", "ngOther", "ngBudget"].forEach(function(id){ document.getElementById(id).value = ""; });
+    var ppl = REMOTE && state.friends ? (state.people || []) : [];
+    document.getElementById("ngFriendsField").hidden = !ppl.length;
+    var chips = document.getElementById("ngFriends");
+    chips.innerHTML = personChips(ppl);
+    chips.querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){ b.classList.toggle("selected"); }); });
     newGroupModal.hidden = false;
     setTimeout(function(){ try{ document.getElementById("ngName").focus(); }catch(e){} }, 40);
   });
@@ -2964,10 +3203,13 @@
     var budget = readBudget(document.getElementById("ngBudget"));
     if(!name){ showToast("Poné un nombre para el grupo"); document.getElementById("ngName").focus(); return; }
     newGroupModal.hidden = true;
+    var picked = Array.prototype.map.call(document.querySelectorAll("#ngFriends .selected"), function(b){ return b.getAttribute("data-user"); });
     if(REMOTE){
       sb.rpc("create_group", {group_name:name, my_name:memberName("me"), other_name:other || null}).then(function(r){
         if(r.error) throw r.error;
-        if(budget && r.data) return sb.from("groups").update({budget:budget}).eq("id", r.data);
+        var ops = picked.map(function(u){ return sb.rpc("add_contact_to_group", addContact(r.data, u)); });
+        if(budget && r.data) ops.push(sb.from("groups").update({budget:budget}).eq("id", r.data));
+        return Promise.all(ops).then(function(rs){ rs.forEach(function(x){ if(x.error) throw x.error; }); });
       }).then(function(){ showToast("Grupo creado"); return refresh(); }).catch(function(err){
         console.error(err); showToast("No se pudo crear el grupo. Probá de nuevo.");
       });
@@ -3082,7 +3324,8 @@
       populateFormSelects();
       applyFinUI();
       if(prevCat){ categoriaSel.value = prevCat; renderCatChips(); }
-      if(prevWith !== "individual" && groupById(prevWith)){
+      if(prevWith === OTHER){ withSelect.value = OTHER; onWithChange(); if(prevCat){ categoriaSel.value = prevCat; renderCatChips(); } }
+      else if(prevWith !== "individual" && groupById(prevWith)){
         withSelect.value = prevWith;
         onWithChange();
         if(prevSplit){ currentSplit = prevSplit; updateSplitSummaryText(); }
@@ -3111,7 +3354,7 @@
   function startRealtime(){
     stopRealtime();
     realtimeChannel = sb.channel("cambios-" + session.user.id);
-    ["expenses", "settlements", "group_members", "groups", "debts", "fin_settings", "fin_accounts", "fin_links"].forEach(function(table){
+    ["expenses", "settlements", "group_members", "groups", "debts", "friends", "fin_settings", "fin_accounts", "fin_links"].forEach(function(table){
       realtimeChannel.on("postgres_changes", {event:"*", schema:"public", table:table}, scheduleRefresh);
     });
     realtimeChannel.subscribe(function(status){
@@ -3153,10 +3396,14 @@
     var items = personalExpenses().concat(state.expenses.filter(function(e){ return e.scope === "compartido"; }))
       .filter(function(e){ return e.date === today; });
     var el = document.getElementById("todayList");
-    el.innerHTML = items.length === 0
+    // Lo que pagaste hoy de otro (no es gasto tuyo, pero lo cargaste).
+    var forOthers = (state.debts || []).filter(function(d){ return d.kind === "gasto" && d.creditor.me && d.date === today; });
+    el.innerHTML = items.length + forOthers.length === 0
       ? '<div class="empty-state">Todavía no cargaste nada hoy.</div>'
-      : items.map(function(e){ return expenseLedgerRowHTML(e); }).join("");
+      : items.map(function(e){ return expenseLedgerRowHTML(e); }).join("") + forOthers.map(function(d){ return debtRowHTML(d); }).join("");
     attachRowClickHandlers(el);
+    bindDebtRows(el);
+    items = items.concat(forOthers);
     document.getElementById("todayCount").textContent = items.length ? "(" + items.length + ")" : "";
   }
   // ---------------- pestaña "Nuevo gasto": gasto (principal) o deuda (secundaria) ----------------
@@ -3258,6 +3505,7 @@
     if(isScreenOpen(groupScreen)) renderGroupScreen();
     renderDebts();
     if(isScreenOpen(personScreen)) renderPersonScreen();
+    if(isScreenOpen(otherScreen)) renderOtherScreen();
     renderIndividual();
   }
 

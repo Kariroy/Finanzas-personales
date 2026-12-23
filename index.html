@@ -84,7 +84,10 @@
     <!-- GRUPOS: lista con resumen del mes -->
     <section class="panel" id="panel-grupos">
       <div class="overview" id="overview"></div>
-      <button type="button" class="btn-ghost new-group-btn" id="newGroupOpenBtn">＋ Nuevo grupo</button>
+      <div class="group-actions">
+        <button type="button" class="btn-ghost new-group-btn" id="newGroupOpenBtn">＋ Nuevo grupo</button>
+        <button type="button" class="btn-ghost new-group-btn" id="friendsOpenBtn">☺ Amigos</button>
+      </div>
       <div class="group-list" id="groupList"></div>
     </section>
 
@@ -195,8 +198,12 @@
         <label for="ngName">Nombre del grupo</label>
         <input type="text" id="ngName" maxlength="60" placeholder="ej: Casa, Viaje">
       </div>
+      <div class="field" id="ngFriendsField" hidden>
+        <label>Con quién</label>
+        <div class="person-chips" id="ngFriends"></div>
+      </div>
       <div class="field">
-        <label for="ngOther">Con quién (opcional)</label>
+        <label for="ngOther">Alguien sin cuenta (opcional)</label>
         <input type="text" id="ngOther" maxlength="40" placeholder="ej: Ana">
       </div>
       <div class="field">
@@ -255,6 +262,42 @@
     </div>
   </div>
 
+  <!-- Amigos -->
+  <div class="modal-backdrop" id="friendsModal" hidden>
+    <div class="modal-sheet scrollable">
+      <h3>Amigos</h3>
+      <form id="friendForm" class="friend-form" novalidate>
+        <div class="field">
+          <label for="friendEmail">Agregar por email</label>
+          <input type="email" id="friendEmail" placeholder="ana@gmail.com" autocomplete="off" autocapitalize="none" maxlength="254">
+        </div>
+        <button class="btn-primary" type="submit">Agregar</button>
+      </form>
+      <p class="hint">Le aparece en su app para aceptar. Si todavía no tiene cuenta, lo va a ver cuando entre con ese email.</p>
+      <div id="friendsList"></div>
+      <button class="btn-ghost" id="friendsClose" type="button">Cerrar</button>
+    </div>
+  </div>
+
+  <!-- Pagué del otro: lo que uno pagó y era todo del otro -->
+  <div class="modal-backdrop fullscreen" id="otherScreen" hidden>
+    <div class="modal-sheet">
+      <div class="detail-header">
+        <button class="back-btn" id="otherScreenBack" type="button" aria-label="Atrás">‹ Atrás</button>
+      </div>
+      <div>
+        <h2 class="screen-title">Pagué del otro</h2>
+        <div class="screen-sub">Lo que uno pagó y era todo del otro. No suma en los grupos.</div>
+      </div>
+      <div class="card" id="otherPeople"></div>
+      <div>
+        <h2 class="section-title">Movimientos</h2>
+        <div class="card"><div id="otherMovements"></div></div>
+      </div>
+      <button class="btn-primary" id="otherScreenAdd" type="button">＋ Añadir</button>
+    </div>
+  </div>
+
   <!-- Pantalla de una persona (deudas) -->
   <div class="modal-backdrop fullscreen" id="personScreen" hidden>
     <div class="modal-sheet">
@@ -272,7 +315,7 @@
         <div class="balance-hero" id="personHero"></div>
       </div>
       <div>
-        <h2 class="section-title">Fuera de grupo</h2>
+        <h2 class="section-title">Pagué del otro</h2>
         <div class="card">
           <div id="personMovements"></div>
         </div>
@@ -379,6 +422,19 @@
             <span class="label-text" id="splitSummaryText">Pagaste vos, dividido a partes iguales</span>
             <span class="chevron">›</span>
           </button>
+
+          <div class="other-pay" id="otherPayBox" hidden>
+            <div class="field">
+              <label for="otherPerson">Con quién</label>
+              <select id="otherPerson"></select>
+              <input type="text" id="otherPersonName" placeholder="Nombre" maxlength="40" aria-label="Nombre de la persona" hidden>
+            </div>
+            <div class="segmented" id="otherDirSeg">
+              <button type="button" data-dir="yo" class="selected">Pagué algo suyo</button>
+              <button type="button" data-dir="el">Pagó algo mío</button>
+            </div>
+            <p class="field-hint" id="otherHint"></p>
+          </div>
 
           <div class="field amount-field">
             <label for="cantidad">Cantidad</label>

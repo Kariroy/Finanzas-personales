@@ -8,6 +8,11 @@ Los datos se guardan en **Supabase** y la página se publica en **Cloudflare Pag
 - **Inicio**: cargar un gasto (fecha, cantidad, descripción, categoría) y ver los gastos de hoy.
 - **Gastos compartidos** estilo Splitwise: quién pagó y cómo se divide (a partes iguales o 100% de una persona).
 - **Grupos**: saldo pendiente entre las personas del grupo, registrar pagos para liquidar, y gráfico por categoría.
+- **Pagué del otro**: lo que uno pagó y era 100% del otro. Se elige en «Grupo» al cargar un gasto; aparece solo en la lista
+  de grupos cuando hay algo anotado, no suma en los números de los grupos y a quien le corresponde le cuenta en su Personal.
+  Se guarda en la tabla `debts`.
+- **Amigos**: se agregan por email (la otra persona acepta) y después se suman a los grupos con un toque. Arriba en Grupos
+  se ve cuánto te debe o le debés a cada uno, juntando grupos y Pagué del otro. Necesita `supabase/16-amigos.sql`.
 - **Individual**: lo que te costó a vos cada categoría (incluye tu parte de los gastos compartidos).
 - Cuentas con email y contraseña. Tus gastos personales solo los ves vos; los del grupo, todo el grupo.
 
