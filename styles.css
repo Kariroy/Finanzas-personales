@@ -1166,10 +1166,13 @@ input[type="date"]::-webkit-date-and-time-value{ text-align:left; margin:0; }
 #panel-nuevo.swipe-left{ animation:swipeInL .18s ease-out; }
 #panel-nuevo.swipe-right{ animation:swipeInR .18s ease-out; }
 
-/* filtros extra encima de las tablas de movimientos */
-.mov-filters{ display:flex; gap:6px; flex-wrap:wrap; padding:10px 12px 0; }
-.chip-filter{ border:1px solid var(--border) !important; border-radius:999px; padding:4px 10px !important; background:var(--surface); }
-.chip-filter.active{ border-color:var(--accent) !important; }
+/* filtros extra en el encabezado de las tablas de movimientos */
+.mov-table .th-row{ display:flex; justify-content:space-between; gap:2px 6px; }
+.mov-table .th-row .th-btn{ white-space:nowrap; }
+.mov-table.with-paid .th-row{ flex-wrap:wrap; justify-content:flex-start; gap:2px 8px; padding-right:6px; }
+@media (max-width:480px){
+  .mov-table .th-btn{ font-size:0.62rem; letter-spacing:0.02em; gap:2px; }
+}
 .mov-table tfoot tr.foot-amounts td{ padding-top:4px; font-weight:700; color:var(--ink); font-size:inherit; }
 .mov-table th.th-plain{ font-size:0.7rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--ink-soft); }
 .mov-table.with-paid th:nth-child(1){ width:42px; }

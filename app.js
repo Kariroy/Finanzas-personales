@@ -1638,7 +1638,7 @@
   var tables = {};
   var PAGO_CAT = "__pago";
   var MONTHS_ABBR = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
-  // Filtros extra (encima de la tabla): quién pagó, quién lo anotó y en qué grupo.
+  // Filtros extra (en el encabezado, al lado de Categoría): quién pagó, quién lo anotó y en qué grupo.
   var EXTRA_FILTERS = [{col:"type", key:"types", label:"Tipo"}, {col:"payer", key:"payers", label:"Pagó"}, {col:"author", key:"authors", label:"Anotó"}, {col:"group", key:"groups", label:"Grupo"}];
   function tableState(tid){ return tables[tid] || (tables[tid] = {months:null, cats:null, sort:null, payers:null, authors:null, groups:null, types:null}); }
   function resetTable(tid){ tables[tid] = {months:null, cats:null, sort:null, payers:null, authors:null, groups:null, types:null}; }
@@ -1696,14 +1696,15 @@
       rows.forEach(function(r){ if(r[f.col]) vals[r[f.col]] = true; });
       return Object.keys(vals).length > 1;
     }).map(function(f){
-      var on = !!st[f.key];
-      return '<button type="button" class="th-btn chip-filter'+(on ? " active" : "")+'" data-col="'+f.col+'">'+f.label +
-        (on ? ': ' + esc(st[f.key].join(", ")) : '') + '<span class="th-caret" aria-hidden="true">'+(on ? "●" : "▾")+'</span></button>';
+      return thBtn(f.col, f.label, !!st[f.key]);
     }).join("");
 
-    function th(col, label, active, cls){
-      return '<th class="'+(cls || "")+'"><button type="button" class="th-btn'+(active ? " active" : "")+'" data-col="'+col+'" aria-haspopup="dialog">' +
-        label + '<span class="th-caret" aria-hidden="true">'+(active ? "●" : "▾")+'</span></button></th>';
+    function thBtn(col, label, active){
+      return '<button type="button" class="th-btn'+(active ? " active" : "")+'" data-col="'+col+'" aria-haspopup="dialog">' +
+        label + '<span class="th-caret" aria-hidden="true">'+(active ? "●" : "▾")+'</span></button>';
+    }
+    function th(col, label, active, cls, more){
+      return '<th class="'+(cls || "")+'">' + (more ? '<div class="th-row">' + thBtn(col, label, active) + more + '</div>' : thBtn(col, label, active)) + '</th>';
     }
     var body = shown.map(function(r){
       return '<tr'+(r.id ? ' data-id="'+esc(r.id)+'"' : '')+'>' +
@@ -1715,9 +1716,8 @@
           (r.status ? '<div class="c-status '+(r.cls || "")+'">'+esc(r.status)+'</div>' : '') + '</td>' +
       '</tr>';
     }).join("");
-    el.innerHTML = (chips ? '<div class="mov-filters">' + chips + '</div>' : '') +
-      '<table class="mov-table'+(opts.paid ? ' with-paid' : '')+'"><thead><tr>' +
-        th("fecha", "Fecha", !!st.months) + th("cat", "Categoría", !!st.cats) +
+    el.innerHTML = '<table class="mov-table'+(opts.paid ? ' with-paid' : '')+'"><thead><tr>' +
+        th("fecha", "Fecha", !!st.months) + th("cat", "Categoría", !!st.cats, "", chips) +
         (opts.paid ? '<th class="num th-plain">Pagué</th>' : '') + th("total", opts.paid ? "Me corresponde" : "Total", !!st.sort, "num") +
       '</tr></thead><tbody>' +
       (body || '<tr><td colspan="'+(opts.paid ? 4 : 3)+'" class="empty-state">Nada coincide con el filtro.</td></tr>') +
