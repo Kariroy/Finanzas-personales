@@ -1638,7 +1638,7 @@
   var tables = {};
   var PAGO_CAT = "__pago";
   var MONTHS_ABBR = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
-  // Filtros extra (en la línea del encabezado: Pagó, Anotó, Fecha, Categoría, Grupo, Tipo): quién pagó, quién lo anotó y en qué grupo.
+  // Filtros extra (en la línea del encabezado: Fecha, Anotó, Pagó, Categoría, Grupo, Tipo): quién pagó, quién lo anotó y en qué grupo.
   var EXTRA_FILTERS = [{col:"type", key:"types", label:"Tipo"}, {col:"payer", key:"payers", label:"Pagó"}, {col:"author", key:"authors", label:"Anotó"}, {col:"group", key:"groups", label:"Grupo"}];
   function tableState(tid){ return tables[tid] || (tables[tid] = {months:null, cats:null, sort:null, payers:null, authors:null, groups:null, types:null}); }
   function resetTable(tid){ tables[tid] = {months:null, cats:null, sort:null, payers:null, authors:null, groups:null, types:null}; }
@@ -1701,7 +1701,7 @@
       return Object.keys(vals).length > 1 || st[f.key] ? thBtn(col, f.label, !!st[f.key]) : "";
     }
     // Encabezado: una sola línea (si no entra, se desliza de costado).
-    var line = extraBtn("payer") + extraBtn("author") + thBtn("fecha", "Fecha", !!st.months) +
+    var line = thBtn("fecha", "Fecha", !!st.months) + extraBtn("author") + extraBtn("payer") +
       thBtn("cat", "Categoría", !!st.cats) + extraBtn("group") + extraBtn("type");
     var oldLine = el.querySelector(".th-line"), lineScroll = oldLine ? oldLine.scrollLeft : 0;
     var body = shown.map(function(r){
