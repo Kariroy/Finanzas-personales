@@ -2246,12 +2246,7 @@
     el.querySelectorAll("[data-debt]").forEach(function(row){
       row.addEventListener("click", function(){
         var d = debtById(row.getAttribute("data-debt"));
-        if(!d) return;
-        if(d.kind === "pago"){
-          askDelete("¿Eliminar este pago?", function(){ deleteDebt(d.id); renderAll(); showToast("Pago eliminado"); });
-        } else {
-          openDebtForm(d);
-        }
+        if(d) openDebtForm(d);
       });
     });
   }
@@ -2437,6 +2432,7 @@
   var debtDirSeg = document.getElementById("debtDirSeg");
   var debtKindSeg = document.getElementById("debtKindSeg");
   var editingDebtId = null;
+  var editingPago = null; // el pago que se está editando (los pagos no eligen tipo ni categoría)
 
   function segValue(seg, attr){ var b = seg.querySelector(".selected"); return b ? b.getAttribute(attr) : null; }
   function setSeg(seg, attr, value){
@@ -2444,12 +2440,16 @@
   }
   function updateDebtLabels(){
     var iOwe = segValue(debtDirSeg, "data-dir") === "yo";
-    var kind = segValue(debtKindSeg, "data-kind");
+    var kind = editingPago ? "pago" : segValue(debtKindSeg, "data-kind");
+    document.getElementById("debtDirLabel").textContent = editingPago ? "¿Quién pagó?" : "¿Quién debe?";
+    debtDirSeg.querySelector('[data-dir="yo"]').textContent = editingPago ? "Yo le pagué" : "Yo le debo";
+    debtDirSeg.querySelector('[data-dir="el"]').textContent = editingPago ? "Me pagó" : "Me debe";
+    document.getElementById("debtKindField").hidden = !!editingPago;
     var bG = debtKindSeg.querySelector('[data-kind="gasto"]'), bP = debtKindSeg.querySelector('[data-kind="prestamo"]');
     bG.textContent = iOwe ? "Pagó algo mío" : "Pagué algo suyo";
     bP.textContent = iOwe ? "Me prestó plata" : "Le presté plata";
     document.getElementById("debtCatField").hidden = kind !== "gasto";
-    var hint = kind === "prestamo"
+    var hint = kind === "pago" ? "" : kind === "prestamo"
       ? "Un préstamo no cuenta como gasto de nadie."
       : (iOwe ? "Cuenta como gasto tuyo en Personal." : "No cuenta como gasto tuyo. Si la persona tiene cuenta, le aparece en su Personal.");
     document.getElementById("debtHint").textContent = hint;
@@ -2486,6 +2486,7 @@
   }
   function prepareDebtForm(d, presetKey){
     editingDebtId = d ? d.id : null;
+    editingPago = d && d.kind === "pago" ? d : null;
     var opts = peopleOptions().map(function(p){ return {id:p.key, name:p.side.name}; })
       .concat([{id:OTHER_PERSON, name:"Otra persona…"}]);
     fillSelect(debtPersonSel, opts, function(o){ return o.id; }, function(o){ return o.name; });
@@ -2503,7 +2504,7 @@
     document.getElementById("debtIgnored").checked = !!(d && d.ignored);
     document.getElementById("debtIgnoredRow").hidden = !d;
     document.getElementById("debtCategory").value = (d && d.categoryId) || "cat-otros";
-    document.getElementById("debtScreenTitle").textContent = d ? "Editar deuda" : "Anotar deuda";
+    document.getElementById("debtScreenTitle").textContent = editingPago ? "Editar pago" : (d ? "Editar deuda" : "Anotar deuda");
     document.getElementById("debtDeleteBtn").hidden = !d;
     updateDebtLabels();
   }
@@ -2523,7 +2524,9 @@
     }
     if(!other){ showToast("Elegí una persona"); return; }
     var iOwe = segValue(debtDirSeg, "data-dir") === "yo";
-    var kind = segValue(debtKindSeg, "data-kind");
+    var kind = editingPago ? "pago" : segValue(debtKindSeg, "data-kind");
+    // El pago sigue saldando la misma deuda, salvo que se cambie la persona o quién pagó.
+    var samePago = editingPago && personKey(other) === personKey(otherSide(editingPago)) && iOwe === !!editingPago.debtor.me;
     var d = {
       id: editingDebtId || uid(),
       kind: kind,
@@ -2534,22 +2537,23 @@
       ignored: !!editingDebtId && document.getElementById("debtIgnored").checked,
       categoryId: kind === "gasto" ? document.getElementById("debtCategory").value : null,
       creditor: iOwe ? other : {me:true},
-      debtor: iOwe ? {me:true} : other
+      debtor: iOwe ? {me:true} : other,
+      settlesId: samePago ? editingPago.settlesId : null
     };
     var wasEditing = !!editingDebtId;
     saveDebt(d, wasEditing);
     if(isScreenOpen(debtScreen)) goBack();
     else { prepareDebtForm(null, debtPersonSel.value); focusAmount(); }
-    showToast(wasEditing ? "Deuda actualizada" : "Deuda anotada");
+    showToast(kind === "pago" ? "Pago actualizado" : (wasEditing ? "Deuda actualizada" : "Deuda anotada"));
     renderAll();
   });
   document.getElementById("debtDeleteBtn").addEventListener("click", function(){
-    var id = editingDebtId;
-    askDelete("¿Eliminar esta deuda?", function(){
+    var id = editingDebtId, isPago = !!editingPago;
+    askDelete(isPago ? "¿Eliminar este pago?" : "¿Eliminar esta deuda?", function(){
       deleteDebt(id);
       goBack();
       renderAll();
-      showToast("Deuda eliminada");
+      showToast(isPago ? "Pago eliminado" : "Deuda eliminada");
     });
   });
 

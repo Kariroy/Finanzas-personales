@@ -340,13 +340,13 @@
             <input type="text" id="debtPersonOther" placeholder="Nombre" maxlength="40" hidden>
           </div>
           <div class="field">
-            <label>¿Quién debe?</label>
+            <label id="debtDirLabel">¿Quién debe?</label>
             <div class="segmented" id="debtDirSeg">
               <button type="button" data-dir="yo" class="selected">Yo le debo</button>
               <button type="button" data-dir="el">Me debe</button>
             </div>
           </div>
-          <div class="field">
+          <div class="field" id="debtKindField">
             <label>¿Qué fue?</label>
             <div class="segmented" id="debtKindSeg">
               <button type="button" data-kind="gasto" class="selected">Pagó algo mío</button>
