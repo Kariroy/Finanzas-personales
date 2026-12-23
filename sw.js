@@ -73,3 +73,27 @@ self.addEventListener("fetch", function(ev){
     );
   }
 });
+
+// ---------- avisos (notificaciones push de lo que anota otra persona) ----------
+self.addEventListener("push", function(ev){
+  var d = {};
+  try { d = ev.data ? ev.data.json() : {}; } catch(e){ d = {}; }
+  ev.waitUntil(self.registration.showNotification(d.title || "Gastos", {
+    body: d.body || "",
+    tag: d.tag,
+    icon: "icons/icon-192.png"
+  }));
+});
+
+// Tocar la notificación abre la app (o trae al frente la que ya está abierta, sin confundirla con Planes, Cocina o Finanzas).
+self.addEventListener("notificationclick", function(ev){
+  ev.notification.close();
+  var home = self.registration.scope;
+  ev.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function(list){
+    for(var i = 0; i < list.length; i++){
+      var path = list[i].url.split(/[?#]/)[0];
+      if((path === home || path === home + "index.html") && "focus" in list[i]) return list[i].focus();
+    }
+    return self.clients.openWindow(home);
+  }));
+});

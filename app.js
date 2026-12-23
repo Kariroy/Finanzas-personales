@@ -3083,6 +3083,7 @@
       b.addEventListener("click", function(){ openGroupEdit(b.getAttribute("data-edit-group")); });
     });
     updateInstallBox();
+    avPaint();
     settingsModal.hidden = false;
   }
   document.getElementById("settingsBtn").addEventListener("click", openSettings);
@@ -3117,6 +3118,80 @@
   if("serviceWorker" in navigator && location.protocol === "https:"){
     navigator.serviceWorker.register("sw.js").catch(function(err){ console.warn(err); });
   }
+
+  // ---------------- avisos (notificaciones push; igual que en Planes) ----------------
+  // Avisan cuando otra persona anota algo que te corresponde. Necesita supabase/17-avisos.sql y la función gastos-avisos.
+  // La clave pública va acá (es pública por diseño); la privada vive solo en Supabase.
+  var VAPID_PUBLIC_KEY = "BFg8HXJ04lSwHaE50GVlHgVAWr4K2gNUiFDJu3zgBm7geMwsOVwy0PaedJMBqU6pxlHK357jFoIwzAydFhgGdAs";
+  function avSupported(){
+    return location.protocol === "https:" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  }
+  function avKey(s){
+    s = s.replace(/-/g, "+").replace(/_/g, "/");
+    while(s.length % 4) s += "=";
+    var raw = atob(s), out = new Uint8Array(raw.length);
+    for(var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function avCurrent(){
+    if(!avSupported()) return Promise.resolve(null);
+    return navigator.serviceWorker.getRegistration().then(function(reg){ return reg ? reg.pushManager.getSubscription() : null; });
+  }
+  function avShow(text, buttons){
+    document.getElementById("avTxt").textContent = text;
+    ["avOn", "avTest", "avOff"].forEach(function(id){ document.getElementById(id).hidden = buttons.indexOf(id) < 0; });
+  }
+  function avPaint(){
+    document.getElementById("avisosBox").hidden = !REMOTE || !session;
+    if(!REMOTE || !session) return;
+    if(isIOS && !isStandalone){ avShow("En iPhone, los avisos funcionan con la app en la pantalla de inicio: agregala, abrila desde ese ícono y activalos ahí.", []); return; }
+    if(!avSupported()){ avShow(isIOS ? "Actualizá el iPhone a iOS 16.4 o más nuevo para recibir avisos." : "Este navegador no permite notificaciones. En Android usá Chrome.", []); return; }
+    if(Notification.permission === "denied"){ avShow("Las notificaciones están bloqueadas. Habilitalas en los ajustes del celular y volvé a abrir esta ventana.", []); return; }
+    avShow("Revisando…", []);
+    avCurrent().then(function(sub){
+      if(!sub) return false;
+      return sb.from("gastos_push").select("id").eq("endpoint", sub.endpoint).then(function(r){ if(r.error) throw r.error; return r.data.length > 0; });
+    }).then(function(on){
+      if(on) avShow("Activados. Te avisamos cuando otra persona anota algo que te corresponde.", ["avTest", "avOff"]);
+      else avShow("Te avisamos cuando otra persona anota algo que te corresponde, aunque la app esté cerrada.", ["avOn"]);
+    }).catch(function(){ avShow("No se pudo revisar el estado de los avisos.", ["avOn"]); });
+  }
+  function avRemove(){
+    return avCurrent().then(function(sub){
+      if(!sub) return;
+      return sb.from("gastos_push").delete().eq("endpoint", sub.endpoint).then(function(){ return sub.unsubscribe(); });
+    });
+  }
+  document.getElementById("avOn").addEventListener("click", function(){
+    Notification.requestPermission().then(function(perm){
+      if(perm !== "granted"){ avPaint(); return; }
+      return navigator.serviceWorker.ready.then(function(reg){
+        return reg.pushManager.getSubscription().then(function(old){
+          return old || reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:avKey(VAPID_PUBLIC_KEY)});
+        });
+      }).then(function(sub){
+        var j = sub.toJSON();
+        return sb.from("gastos_push").upsert({user_id:session.user.id, endpoint:j.endpoint, p256dh:j.keys.p256dh, auth:j.keys.auth}, {onConflict:"endpoint"});
+      }).then(function(r){
+        if(r.error) throw r.error;
+        showToast("Avisos activados");
+        avPaint();
+      });
+    }).catch(function(err){ console.error(err); showToast("No se pudieron activar los avisos. Probá de nuevo."); });
+  });
+  document.getElementById("avOff").addEventListener("click", function(){
+    avRemove().then(function(){ showToast("Avisos desactivados en este dispositivo"); avPaint(); })
+      .catch(function(){ showToast("No se pudo desactivar. Probá de nuevo."); });
+  });
+  document.getElementById("avTest").addEventListener("click", function(){
+    var b = document.getElementById("avTest");
+    b.disabled = true;
+    sb.functions.invoke("gastos-avisos", {body:{test:true}}).then(function(r){
+      b.disabled = false;
+      showToast(r.error || !r.data || !r.data.sent ? "No se pudo mandar la prueba" : "Aviso de prueba enviado");
+    }).catch(function(){ b.disabled = false; showToast("No se pudo mandar la prueba"); });
+  });
+
   settingsModal.addEventListener("click", function(ev){
     if(ev.target === settingsModal) settingsModal.hidden = true;
   });
@@ -3236,7 +3311,9 @@
   });
   document.getElementById("signOutBtn").addEventListener("click", function(){
     settingsModal.hidden = true;
-    sb.auth.signOut();
+    // Los avisos de esta cuenta no siguen llegando a un dispositivo donde se cerró la sesión.
+    function out(){ sb.auth.signOut(); }
+    avRemove().then(out, out);
   });
 
   // ---------------- login ----------------

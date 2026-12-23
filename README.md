@@ -13,6 +13,9 @@ Los datos se guardan en **Supabase** y la página se publica en **Cloudflare Pag
   Se guarda en la tabla `debts`.
 - **Amigos**: se agregan por email (la otra persona acepta) y después se suman a los grupos con un toque. Arriba en Grupos
   se ve cuánto te debe o le debés a cada uno, juntando grupos y Pagué del otro. Necesita `supabase/16-amigos.sql`.
+- **Avisos**: notificación en el celular cuando otra persona anota algo que te corresponde (gasto de grupo, pago o Pagué del
+  otro). Cada uno los activa en ⚙ → Avisos. Necesita `supabase/17-avisos.sql` y la función `supabase/functions/gastos-avisos/`
+  (sin *Verify JWT*); las claves se generan solas en `gastos_avisos_config` y la pública va en `app.js`.
 - **Individual**: lo que te costó a vos cada categoría (incluye tu parte de los gastos compartidos).
 - Cuentas con email y contraseña. Tus gastos personales solo los ves vos; los del grupo, todo el grupo.
 
