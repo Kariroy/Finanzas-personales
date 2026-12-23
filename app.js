@@ -1638,7 +1638,7 @@
   var tables = {};
   var PAGO_CAT = "__pago";
   var MONTHS_ABBR = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
-  // Filtros extra (en el encabezado, al lado de Categoría): quién pagó, quién lo anotó y en qué grupo.
+  // Filtros extra (en la línea del encabezado: Pagó, Anotó, Fecha, Categoría, Grupo, Tipo): quién pagó, quién lo anotó y en qué grupo.
   var EXTRA_FILTERS = [{col:"type", key:"types", label:"Tipo"}, {col:"payer", key:"payers", label:"Pagó"}, {col:"author", key:"authors", label:"Anotó"}, {col:"group", key:"groups", label:"Grupo"}];
   function tableState(tid){ return tables[tid] || (tables[tid] = {months:null, cats:null, sort:null, payers:null, authors:null, groups:null, types:null}); }
   function resetTable(tid){ tables[tid] = {months:null, cats:null, sort:null, payers:null, authors:null, groups:null, types:null}; }
@@ -1667,7 +1667,7 @@
     return parts.join(" · ");
   }
   // opts.split: en un grupo, entre cuántos se divide (el pie muestra la parte de cada uno).
-  // opts.paid: en el Resumen, columna "Pagué" (el gasto completo si lo pagaste vos, fila.paid) y "Me corresponde".
+  // opts.paid: en el Resumen, columna "Pagué" (el gasto completo si lo pagaste vos, fila.paid) y "Mi parte".
   function renderMovTable(el, tid, rows, rerender, opts){
     opts = opts || {};
     var st = tableState(tid);
@@ -1690,22 +1690,20 @@
     var totalIn = ingresos.reduce(function(sum, r){ return sum + r.amount; }, 0);
     var total = gastos.reduce(function(sum, r){ return sum + r.amount; }, 0);
     var filtered = !!(st.months || st.cats || st.payers || st.authors || st.groups || st.types);
-    // Solo los filtros que tienen más de una opción en esta tabla.
-    var chips = EXTRA_FILTERS.filter(function(f){
-      var vals = {};
-      rows.forEach(function(r){ if(r[f.col]) vals[r[f.col]] = true; });
-      return Object.keys(vals).length > 1;
-    }).map(function(f){
-      return thBtn(f.col, f.label, !!st[f.key]);
-    }).join("");
-
     function thBtn(col, label, active){
       return '<button type="button" class="th-btn'+(active ? " active" : "")+'" data-col="'+col+'" aria-haspopup="dialog">' +
         label + '<span class="th-caret" aria-hidden="true">'+(active ? "●" : "▾")+'</span></button>';
     }
-    function th(col, label, active, cls, more){
-      return '<th class="'+(cls || "")+'">' + (more ? '<div class="th-row">' + thBtn(col, label, active) + more + '</div>' : thBtn(col, label, active)) + '</th>';
+    // Solo los filtros extra que tienen más de una opción en esta tabla.
+    function extraBtn(col){
+      var f = EXTRA_FILTERS.filter(function(x){ return x.col === col; })[0], vals = {};
+      rows.forEach(function(r){ if(r[col]) vals[r[col]] = true; });
+      return Object.keys(vals).length > 1 || st[f.key] ? thBtn(col, f.label, !!st[f.key]) : "";
     }
+    // Encabezado: una sola línea (si no entra, se desliza de costado).
+    var line = extraBtn("payer") + extraBtn("author") + thBtn("fecha", "Fecha", !!st.months) +
+      thBtn("cat", "Categoría", !!st.cats) + extraBtn("group") + extraBtn("type");
+    var oldLine = el.querySelector(".th-line"), lineScroll = oldLine ? oldLine.scrollLeft : 0;
     var body = shown.map(function(r){
       return '<tr'+(r.id ? ' data-id="'+esc(r.id)+'"' : '')+'>' +
         '<td class="c-date">'+dayLabel(r.date)+'</td>' +
@@ -1716,9 +1714,11 @@
           (r.status ? '<div class="c-status '+(r.cls || "")+'">'+esc(r.status)+'</div>' : '') + '</td>' +
       '</tr>';
     }).join("");
-    el.innerHTML = '<table class="mov-table'+(opts.paid ? ' with-paid' : '')+'"><thead><tr>' +
-        th("fecha", "Fecha", !!st.months) + th("cat", "Categoría", !!st.cats, "", chips) +
-        (opts.paid ? '<th class="num th-plain">Pagué</th>' : '') + th("total", opts.paid ? "Me corresponde" : "Total", !!st.sort, "num") +
+    el.innerHTML = '<table class="mov-table'+(opts.paid ? ' with-paid' : '')+'"><colgroup><col class="col-date"><col>' +
+        (opts.paid ? '<col class="col-paid">' : '') + '<col class="col-total"></colgroup><thead><tr>' +
+        '<th colspan="2"><div class="th-line">' + line + '</div></th>' +
+        (opts.paid ? '<th class="num th-plain">Pagué</th>' : '') +
+        '<th class="num">' + thBtn("total", opts.paid ? "Mi parte" : "Total", !!st.sort) + '</th>' +
       '</tr></thead><tbody>' +
       (body || '<tr><td colspan="'+(opts.paid ? 4 : 3)+'" class="empty-state">Nada coincide con el filtro.</td></tr>') +
       '</tbody><tfoot>' + (function(){
@@ -1740,6 +1740,7 @@
           '<tr class="foot-amounts"><td colspan="2" class="num"><div class="c-amt'+(extra.cls || '')+'">'+money(extra.v)+'</div><div class="c-status">'+extra.label+'</div></td>'+totalCell+'</tr>';
       })() + '</tfoot></table>';
 
+    el.querySelector(".th-line").scrollLeft = lineScroll;
     el.querySelectorAll(".th-btn").forEach(function(btn){
       btn.addEventListener("click", function(){ openFilterPop(btn, tid, btn.getAttribute("data-col"), rows, rerender); });
     });

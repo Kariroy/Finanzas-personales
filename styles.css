@@ -916,8 +916,7 @@ main{ padding-bottom:160px; }
 /* ---------- tabla de movimientos ---------- */
 .mov-table{ width:100%; border-collapse:collapse; font-size:0.88rem; table-layout:fixed; }
 .mov-table th{ text-align:left; padding:0 0 8px; border-bottom:1px solid var(--border); }
-.mov-table th:nth-child(1){ width:64px; }
-.mov-table th:nth-child(3){ width:104px; }
+.mov-table .col-date{ width:64px; }
 .mov-table .num{ text-align:right; }
 .th-btn{
   display:inline-flex; align-items:center; gap:4px;
@@ -992,7 +991,7 @@ main{ padding-bottom:160px; }
 .mc-tip-sub{ opacity:0.8; font-size:0.72rem; }
 .mc-hint{ margin:6px 0 0; font-size:0.76rem; color:var(--ink-soft); text-align:center; }
 .c-status{ white-space:nowrap; font-size:0.68rem; }
-.mov-table th:nth-child(3){ width:112px; }
+.mov-table .col-total{ width:112px; }
 
 /* editar grupo */
 .btn-danger{
@@ -1166,22 +1165,22 @@ input[type="date"]::-webkit-date-and-time-value{ text-align:left; margin:0; }
 #panel-nuevo.swipe-left{ animation:swipeInL .18s ease-out; }
 #panel-nuevo.swipe-right{ animation:swipeInR .18s ease-out; }
 
-/* filtros extra en el encabezado de las tablas de movimientos */
-.mov-table .th-row{ display:flex; justify-content:space-between; gap:2px 6px; }
-.mov-table .th-row .th-btn{ white-space:nowrap; }
-.mov-table.with-paid .th-row{ flex-wrap:wrap; justify-content:flex-start; gap:2px 8px; padding-right:6px; }
+/* encabezado de las tablas de movimientos: todos los filtros en una sola línea, se desliza de costado si no entra */
+.mov-table .th-line{ display:flex; flex-wrap:nowrap; gap:14px; overflow-x:auto; scrollbar-width:none; padding-right:10px; }
+.mov-table .th-line::-webkit-scrollbar{ display:none; }
+.mov-table .th-btn{ white-space:nowrap; flex:none; }
 @media (max-width:480px){
   .mov-table .th-btn{ font-size:0.62rem; letter-spacing:0.02em; gap:2px; }
+  .mov-table .th-line{ gap:9px; }
 }
 .mov-table tfoot tr.foot-amounts td{ padding-top:4px; font-weight:700; color:var(--ink); font-size:inherit; }
 .mov-table th.th-plain{ font-size:0.7rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--ink-soft); }
-.mov-table.with-paid th:nth-child(1){ width:42px; }
-.mov-table.with-paid th:nth-child(3){ width:62px; }
-.mov-table.with-paid th:nth-child(4){ width:78px; }
+.mov-table.with-paid .col-date{ width:42px; }
+.mov-table.with-paid .col-paid{ width:62px; }
+.mov-table.with-paid .col-total{ width:78px; }
 .mov-table.with-paid td.c-date{ font-size:0.74rem; }
 .mov-table.with-paid .c-amt{ font-size:0.86rem; }
 .mov-table.with-paid th .th-btn, .mov-table.with-paid th.th-plain{ font-size:0.62rem; letter-spacing:0.03em; }
-.mov-table.with-paid .th-btn, .mov-table.with-paid th.th-plain{ white-space:normal; text-align:right; line-height:1.15; }
 
 /* categoría: desplegable con buscador */
 .cat-combo{ position:relative; }
