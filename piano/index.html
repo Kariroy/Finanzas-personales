@@ -150,7 +150,7 @@ function answer(m){
     if(dt<20000){sum+=dt;cnt++}
     lastOk=m;lastOkT=performance.now();lock=true;at++;draw();paint();
     say('¡Bien! '+nom(n.d,n.a),(dt/1000).toFixed(1).replace('.',',')+' segundos','good');
-    if(at<6){t0=performance.now();tries=0;helped=false;lock=false}else setTimeout(fill,400);
+    if(at<6){t0=performance.now();tries=0;helped=false;lock=false}else setTimeout(fill,300);
   }else{
     if(!tries)o.err[k]=Math.min(6,(o.err[k]||0)+1);
     tries++;run=0;
@@ -174,7 +174,7 @@ $('skip').onclick=()=>{if(lock)return;row[at]=pick(row[at]);begin();say('Tocá l
 for(const i of['clave','nivel','alt','oct']){const e=$(i),c=e.type=='checkbox';c?e.checked=o[i]:e.value=o[i];e.onchange=()=>{o[i]=c?e.checked:e.value;save();if(i!='oct'){row=[];keys();fill();say('Tocá la nota roja')}}}
 $('zero').onclick=()=>{o.err={};ok=first=sum=cnt=run=0;save();stats();say('Tocá la nota roja','Progreso borrado.')};
 
-/* Detección de altura: autocorrelación normalizada (método de McLeod) */
+/* Altura exacta (método de McLeod): solo se usa para ajustar la app a un piano desafinado */
 function pitch(x,sr){
   const M=Math.min(Math.floor(sr/58),x.length>>1),W=x.length-M,nd=new Float32Array(M);
   let e0=0,e1=0;for(let i=0;i<W;i++)e0+=x[i]*x[i];e1=e0;
@@ -186,27 +186,63 @@ function pitch(x,sr){
   const p=pk.find(p=>nd[p]>=best*.93),a=nd[p-1],b=nd[p],c=nd[p+1],q=p+(a-c)/(2*(a-2*b+c)||1);
   return sr/q;
 }
-/* Decide cuándo hay una nota nueva: por ataque, o porque cambió la altura. El umbral sigue al ruido del ambiente. */
-function listener(sr,cb){
-  let h=[],on=-1e9,big=false,st=[],last=-1e9,prev=null,fl=.002;
-  const rel=(a,b)=>[0,12,19,24,28].some(k=>Math.abs(Math.abs(a-b)-k)<.6);
-  return (x,t)=>{
-    let e=0;const n=1024;for(let i=x.length-n;i<x.length;i++)e+=x[i]*x[i];e=Math.sqrt(e/n);
-    if(e<fl)fl=fl*.8+e*.2;const up=()=>{if(e>fl)fl=Math.min(fl*1.002,.004)};
-    h=h.filter(q=>t-q[0]<140);const mn=h.length?Math.min(...h.map(q=>q[1])):e;h.push([t,e]);
-    const min=Math.max(.0006,fl*2.2);
-    if(e<min){up();st=[];if(e<min*.7&&t-last>200)prev=null;return e}
-    if(e>mn*1.35){if(t-on>200){on=t;big=false;st=[]}if(e>mn*1.8)big=true}
-    if(t-on<45||t-last<120)return e;
-    const f=pitch(x,sr);
-    if(!f){up();st=[];return e}
-    const v=69+12*Math.log2(f/440);
-    if(st.length&&Math.abs(st[st.length-1]-v)>.4)st=[];
-    st.push(v);if(st.length>8)st.shift();
-    const a=on>last,same=prev!=null&&rel(v,prev);
-    if(same?a&&big&&t-on>230&&st.length>=4:st.length>=(a?3:5)){
-      const q=st.slice(-3).reduce((a,b)=>a+b)/3;last=t;prev=q;st=[];cb(q);
+/* FFT real por partes (radix 2) con ventana de Hann: devuelve magnitudes */
+function spectrum(N,W){
+  const re=new Float32Array(N),im=new Float32Array(N),win=new Float32Array(W),rv=new Uint32Array(N),c=new Float32Array(N/2),s=new Float32Array(N/2),L=Math.log2(N);
+  for(let i=0;i<W;i++)win[i]=(.5-.5*Math.cos(2*Math.PI*(i+.5)/W))*4/W;
+  for(let i=0;i<N;i++){let r=0;for(let b=0;b<L;b++)if(i>>b&1)r|=1<<(L-1-b);rv[i]=r}
+  for(let i=0;i<N/2;i++){c[i]=Math.cos(2*Math.PI*i/N);s[i]=Math.sin(2*Math.PI*i/N)}
+  return x=>{
+    const o=x.length-W;im.fill(0);re.fill(0);
+    for(let i=0;i<W;i++)re[rv[i]]=x[o+i]*win[i];
+    for(let z=2;z<=N;z*=2){const h=z/2,q=N/z;for(let i=0;i<N;i+=z)for(let j=0,k=0;j<h;j++,k+=q){const a=i+j,b=a+h,tr=re[b]*c[k]+im[b]*s[k],ti=im[b]*c[k]-re[b]*s[k];re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti}}
+    const m=new Float32Array(N/2);for(let i=0;i<N/2;i++)m[i]=Math.sqrt(re[i]*re[i]+im[i]*im[i]);return m;
+  };
+}
+/* Reconoce una nota por golpe. Detecta el ataque por el salto del espectro, le resta lo que ya venía
+   sonando (pedal, notas ligadas, ruido) y busca qué nota explica mejor los armónicos que aparecieron. */
+function listener(sr,cb,opt={}){
+  const N=8192,W=4096,fft=spectrum(N,W),bin=sr/N,LO=33,HI=100,B0=Math.ceil(55/bin),B1=Math.min(N/2-2,Math.floor(5200/bin));
+  let hist=[],floor=null,on=null,last=-1e9,med=[];
+  const at=(S,f)=>{const p=f/bin,w=Math.max(1,p*.012),a=Math.max(1,Math.round(p-w)),b=Math.min(N/2-2,Math.round(p+w));let v=0;for(let i=a;i<=b;i++)if(S[i]>v)v=S[i];return v};
+  const mid=(S,f)=>{const p=f/bin,i=Math.round(p);return i<N/2-2?S[i]:0};
+  function score(D){
+    let E=0;for(let i=B0;i<B1;i++)E+=D[i]*D[i];if(!E)return[];
+    const r=[];
+    for(let m=LO;m<=HI;m++){const f=440*2**((m-69+(opt.cents?.()||0))/12);let p=0,q=0,n=0;
+      for(let h=1;h<=12;h++){const g=f*h*Math.sqrt(1+.00035*h*h);if(g>5000)break;const w=h**-.5;p+=w*at(D,g);n+=w*w;
+        if(f>60){const g2=f*(h-.5);q+=w*.5*mid(D,g2)}}
+      r.push([(p-q)/Math.sqrt(n*E),m]);}
+    return r.sort((a,b)=>b[0]-a[0]);
+  }
+  return(x,t)=>{
+    let e=0;for(let i=x.length-1024;i<x.length;i++)e+=x[i]*x[i];e=Math.sqrt(e/1024);
+    const S=fft(x);for(let i=0;i<S.length;i++)S[i]=Math.sqrt(S[i]);
+    const ref=hist.length>1?hist[hist.length-2].S:S;
+    let up=0,tot=1e-9;for(let i=B0;i<B1;i++){const d=S[i]-ref[i];if(d>0)up+=d*d;tot+=ref[i]*ref[i]}
+    med.push(up);if(med.length>40)med.shift();
+    const typ=[...med].sort((a,b)=>a-b)[med.length>>2];
+    hist.push({S,t});if(hist.length>8)hist.shift();
+    if(hist.length<4)return e;
+    if(up>typ*3.5&&up>tot*.12&&e>.0004&&t-last>140&&(!on||t-on.t>160)&&(on||t-last>140)){
+      const P=hist[hist.length-3].S;on={t,P,n:0,sum:{}};
     }
+    if(on){on.n++;
+      if(on.n>=2){
+        const D=new Float32Array(N/2);for(let i=B0;i<B1;i++){const d=S[i]-on.P[i];D[i]=d>0?d:0}
+        const r=score(D);
+        if(r.length){for(const[v,m]of r)on.sum[m]=on.n==2?v:on.sum[m]*.4+v*.6;
+          const o=Object.entries(on.sum).sort((a,b)=>b[1]-a[1]),a=o[0][1],b=Math.max(.05,o[1][1]),top=+o[0][0];
+          const T=(opt.target?.()||[]).filter(m=>on.sum[m]).sort((p,q)=>on.sum[q]-on.sum[p])[0],same=on.top===top;
+          on.top=top;on.pk=Math.max(on.pk||0,e);
+          // ¿Está sonando la nota pedida? Alcanza con que explique el sonido tan bien como la mejor.
+          const v=T?on.sum[T]:0,hit=v>.2&&v>=a*.97;
+          on.hit=hit?(on.hit||0)+1:0;
+          if(hit&&on.hit>1&&(on.n>3||a/b>1.2)&&e>on.pk*.12){last=t;on=null;cb(T,x)}
+          // Para marcar un error se pide más: que sea clara y que se sostenga (un golpe o una voz no lo hacen).
+          else if(!hit&&same&&on.n>=(T?5:3)&&e>on.pk*.2&&a>.24&&a/b>(on.n<6?1.2:1.1)&&(!T||a>v*1.12)){last=t;on=null;cb(top,x)}
+          else if(on.n>=9)on=null;
+        }}}
     return e;
   };
 }
@@ -221,11 +257,11 @@ function sound(m){
   [1,.55,.3,.18,.1,.06].forEach((a,i)=>{const k=out.createOscillator(),v=out.createGain(),h=i+1;k.frequency.value=f*h*Math.sqrt(1+.0004*h*h);v.gain.value=a*.5;k.connect(v);v.connect(lp);k.start(t);k.stop(t+1.15)});
   mute=performance.now()+1300;
 }
-function heard(v){
+const wanted=()=>{const n=row[at];if(cal||lock||!n)return[];return o.oct?[n.m]:[-36,-24,-12,0,12,24,36].map(k=>n.m+k)};
+function heard(m,x){
   if(performance.now()<mute)return;
-  if(cal){cal=false;const d=v-69;if(Math.abs(d)<1.5){o.cents=d;save();$('tune').textContent=`Listo. Tu piano está ${Math.abs(Math.round(d*100))} centésimas de semitono ${d<0?'por debajo':'por encima'} de la afinación normal, y ya lo tengo en cuenta.`}else $('tune').textContent='Esa nota no parece el La de arriba del Do central. Tocá Ajustar y probá de nuevo.';$('cal').textContent='Ajustar a mi piano';return}
-  const m=Math.round(v-o.cents);
-  if(m<24||m>100||m==lastOk&&performance.now()-lastOkT<1200)return;
+  if(cal){cal=false;const f=pitch(x,ctx.sampleRate),d=f?69+12*Math.log2(f/440)-69:9;if(Math.abs(d)<1.5){o.cents=d;save();$('tune').textContent=`Listo. Tu piano está ${Math.abs(Math.round(d*100))} centésimas de semitono ${d<0?'por debajo':'por encima'} de la afinación normal, y ya lo tengo en cuenta.`}else $('tune').textContent='Esa nota no parece el La de arriba del Do central. Tocá Ajustar y probá de nuevo.';$('cal').textContent='Ajustar a mi piano';return}
+  if(m==lastOk&&performance.now()-lastOkT<500)return;
   answer(m);
 }
 function off(txt){clearInterval(tm);str?.getTracks().forEach(t=>t.stop());ctx?.close();str=ctx=null;cal=false;$('cal').textContent='Ajustar a mi piano';$('mic').hidden=false;$('micoff').hidden=true;$('lvl').hidden=true;if(txt)$('sub').textContent=txt}
@@ -237,7 +273,7 @@ async function on(){
     str=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     await ctx.resume();
     const an=ctx.createAnalyser();an.fftSize=4096;const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=50;ctx.createMediaStreamSource(str).connect(hp);hp.connect(an);
-    const x=new Float32Array(4096),go=listener(ctx.sampleRate,heard);
+    const x=new Float32Array(4096),go=listener(ctx.sampleRate,heard,{target:wanted,cents:()=>o.cents});
     tm=setInterval(()=>{an.getFloatTimeDomainData(x);const e=go(x,performance.now());$('lvl').firstChild.style.width=Math.min(100,Math.max(0,(Math.log10(e+1e-6)+3)*40))+'%'},25);
     str.getTracks()[0].onended=()=>off('Se cortó el micrófono.');
     $('mic').hidden=true;$('micoff').hidden=false;$('lvl').hidden=false;

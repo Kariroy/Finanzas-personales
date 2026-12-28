@@ -193,6 +193,9 @@ alteraciones, y un teclado en pantalla que suena y se puede ocultar.
 
 - Se publica en `https://…pages.dev/piano/` y se instala como app aparte.
 - No usa Supabase ni cuentas: los ajustes y las notas que más cuestan quedan en el dispositivo (`localStorage`).
+- Reconocimiento (`listener` en `index.html`): detecta el golpe por el salto del espectro, le resta lo que ya venía
+  sonando y compara los armónicos con cada nota. Como la app sabe qué nota pidió, pregunta primero si suena esa; para
+  marcar un error exige más certeza. `target` ya recibe una lista de notas, pero hoy acepta cualquiera de ellas: para acordes falta exigirlas todas.
 - El sonido se analiza en el dispositivo y no se graba. `_headers` habilita el micrófono solo en `/piano/`.
 
 ## Próximos pasos
