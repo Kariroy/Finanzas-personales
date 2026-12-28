@@ -31,6 +31,7 @@ Los datos se guardan en **Supabase** y la página se publica en **Cloudflare Pag
 | `planes/` | App Planes (planificador de tareas), aparte de la de gastos. |
 | `supabase/8-cocina.sql` | Tabla de la app Cocina (`cocina/`). Solo hace falta si usás Cocina. |
 | `cocina/` | App Cocina (comidas por día, stock de la casa y recetas), aparte de las otras. |
+| `piano/` | App Lectura al piano (práctica de lectura de partitura con el micrófono), aparte de las otras. |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Para instalar la app en el celular. |
 | `_headers` | Cabeceras de seguridad para Cloudflare Pages. |
 
@@ -183,6 +184,16 @@ en Supabase (una sola vez):
 
 1. **SQL Editor → New query**: pegá `supabase/8-cocina.sql` completo → **Run**.
 2. **Authentication → URL Configuration → Redirect URLs**: agregá `https://<tu-proyecto>.pages.dev/cocina/`.
+
+## Lectura al piano (app aparte)
+
+La carpeta `piano/` es otra app independiente, en un solo `index.html`: muestra notas en el pentagrama,
+escucha el piano por el micrófono y dice si la nota tocada es la correcta. Claves de sol y fa, tres niveles,
+alteraciones, y un teclado en pantalla que suena y se puede ocultar.
+
+- Se publica en `https://…pages.dev/piano/` y se instala como app aparte.
+- No usa Supabase ni cuentas: los ajustes y las notas que más cuestan quedan en el dispositivo (`localStorage`).
+- El sonido se analiza en el dispositivo y no se graba. `_headers` habilita el micrófono solo en `/piano/`.
 
 ## Próximos pasos
 
