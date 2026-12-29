@@ -31,7 +31,8 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 <header><h1>Lectura al piano</h1></header>
 <div class="in set">
 <select id="clave" aria-label="Clave"><option value="sol">Clave de sol</option><option value="fa">Clave de fa</option><option value="ambas">Las dos claves</option></select>
-<select id="nivel" aria-label="Nivel"><option value="0">Cinco notas</option><option value="1">Todo el pentagrama</option><option value="2">Líneas adicionales</option></select>
+<select id="nivel" aria-label="Nivel"><option value="0">Cinco notas</option><option value="1">Todo el pentagrama</option><option value="2">Líneas adicionales</option><option value="c">Elegir cantidad</option></select>
+<select id="cant" aria-label="Cantidad de notas" hidden></select>
 <label><input type="checkbox" id="alt">Sostenidos y bemoles</label>
 </div>
 <style>
@@ -45,13 +46,11 @@ main{flex:1;display:flex;flex-direction:column;justify-content:center;padding-bl
 .act{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
 .act button{border:1px solid var(--line);background:none;border-radius:6px;padding:0 16px}
 #mic{background:var(--red);border-color:var(--red);color:light-dark(#fff,#19171a);font-weight:700}
-#lvl{height:4px;width:160px;margin:10px auto 0;background:var(--line)}#lvl i{display:block;height:100%;width:0;background:var(--red)}
 </style>
 <main class="in">
 <svg id="staff" role="img" aria-label="Pentagrama"></svg>
 <p id="msg" role="status">Tocá la nota roja</p>
 <p id="sub">Activá el micrófono, o respondé en el teclado de abajo.</p>
-<div id="lvl" hidden><i></i></div>
 <div class="act"><button id="mic">Activar micrófono</button><button id="help">Ver dónde está</button><button id="skip">Otra nota</button><button id="tec" aria-controls="lac">Ocultar teclado</button></div>
 </main>
 <style>
@@ -89,15 +88,24 @@ const mid=(d,a=0)=>12*(Math.floor(d/7)+1)+S[d%7]+a, nom=(d,a)=>N[d%7]+(a>0?' sos
 const nomM=m=>{const p=m%12,i=S.indexOf(p);return i>=0?N[i]:N[S.indexOf(p-1)]+' sostenido'};
 // rangos en pasos diatónicos (octava*7+grado)
 const R={sol:[[28,32],[30,38],[26,42]],fa:[[21,25],[18,26],[14,30]]};
-let o={clave:'sol',nivel:'0',alt:false,oct:true,tec:true,cents:0,err:{}};
+let o={clave:'sol',nivel:'0',cant:'7',alt:false,oct:true,tec:true,cents:0,err:{}};
 try{Object.assign(o,JSON.parse(localStorage.lectura||'{}'))}catch(e){}
+// Notas que entran en la práctica. Con cantidad elegida, parte de las cinco notas y crece: pentagrama y después líneas adicionales.
+function rango(c){
+  if(o.nivel!='c')return R[c][+o.nivel];
+  let [lo,hi]=R[c][0],n=+o.cant;
+  if(n<5)return[lo,lo+n-1];
+  for(const [a,b] of R[c].slice(1))while(hi-lo+1<n&&(lo>a||hi<b)){if(hi<b)hi++;if(hi-lo+1<n&&lo>a&&(a==R[c][2][0]||hi==b))lo--}
+  return[lo,hi];
+}
+const afuera=c=>rango(c)[0]<R[c][1][0]||rango(c)[1]>R[c][1][1];
 const save=()=>{try{localStorage.lectura=JSON.stringify(o)}catch(e){}};
 let row=[],at=0,t0=0,tries=0,ok=0,first=0,sum=0,cnt=0,run=0,lastOk=-1,lastOkT=0,lock=false,helped=false;
 const key=n=>n.c+n.d+'/'+n.a;
 function pick(prev){
   const pool=[];
   for(const c of o.clave=='ambas'?['sol','fa']:[o.clave]){
-    const [lo,hi]=R[c][+o.nivel];
+    const [lo,hi]=rango(c);
     for(let d=lo;d<=hi;d++)for(const a of o.alt?[0,0,1,-1]:[0]){
       if(a>0&&(d%7==2||d%7==6)||a<0&&(d%7==3||d%7==0))continue;
       const n={c,d,a,m:mid(d,a)};
@@ -110,8 +118,8 @@ function pick(prev){
 function fill(){const p=row[row.length-1];row=[];for(let i=0;i<6;i++)row.push(pick(row[i-1]||p));at=0;begin()}
 function begin(){t0=performance.now();tries=0;helped=false;lock=false;draw();paint()}
 function draw(){
-  const g=14,two=o.clave=='ambas',b={sol:two?108:o.nivel=='2'?116:100,fa:two?258:o.nivel=='2'?146:100};
-  const H=two?322:o.nivel=='2'?178:146,W=520;let s='';
+  const g=14,two=o.clave=='ambas',ext=!two&&afuera(o.clave),b={sol:two?108:ext?116:100,fa:two?258:ext?146:100};
+  const H=two?322:ext?178:146,W=520;let s='';
   for(const c of two?['sol','fa']:[o.clave]){
     for(let i=0;i<5;i++)s+=`<line class="l" x1="8" x2="${W-8}" y1="${b[c]-i*g}" y2="${b[c]-i*g}"/>`;
     const k=c=='sol'?g/250:g/225,y=c=='sol'?b[c]:b[c]-3*g+644*k;
@@ -159,7 +167,7 @@ function answer(m){
   save();stats();
 }
 function keys(){
-  const r=(o.clave=='ambas'?['sol','fa']:[o.clave]).map(c=>R[c][+o.nivel]);
+  const r=(o.clave=='ambas'?['sol','fa']:[o.clave]).map(rango);
   let lo=Math.floor(Math.min(...r.map(x=>x[0]))/7)*7,hi=Math.ceil((Math.max(...r.map(x=>x[1]))+1)/7)*7;
   if(hi-lo<14)hi=lo+14;
   let h='';
@@ -171,7 +179,9 @@ function keys(){
 $('kb').addEventListener('click',e=>{const m=e.target.closest('[data-m]')?.dataset.m;if(m){sound(+m);answer(+m)}});
 $('help').onclick=()=>{if(lock)return;const e=$('kb').querySelector(`[data-m="${row[at].m}"]`),s=$('sc');helped=true;run=0;stats();e.classList.add('show');const r=e.getBoundingClientRect(),q=s.getBoundingClientRect();s.scrollLeft+=r.left-q.left-s.clientWidth/2;say('Es '+nom(row[at].d,row[at].a),o.tec?'Está marcada en el teclado.':'')};
 $('skip').onclick=()=>{if(lock)return;row[at]=pick(row[at]);begin();say('Tocá la nota roja')};
-for(const i of['clave','nivel','alt','oct']){const e=$(i),c=e.type=='checkbox';c?e.checked=o[i]:e.value=o[i];e.onchange=()=>{o[i]=c?e.checked:e.value;save();if(i!='oct'){row=[];keys();fill();say('Tocá la nota roja')}}}
+function cant(){$('cant').hidden=o.nivel!='c';for(const e of $('cant').options)e.textContent=e.value+' notas'+(o.clave=='ambas'?' por clave':'')}
+$('cant').innerHTML=Array.from({length:15},(_,i)=>`<option value="${i+3}"></option>`).join('');cant();
+for(const i of['clave','nivel','cant','alt','oct']){const e=$(i),c=e.type=='checkbox';c?e.checked=o[i]:e.value=o[i];e.onchange=()=>{o[i]=c?e.checked:e.value;save();cant();if(i!='oct'){row=[];keys();fill();say('Tocá la nota roja')}}}
 $('zero').onclick=()=>{o.err={};ok=first=sum=cnt=run=0;save();stats();say('Tocá la nota roja','Progreso borrado.')};
 
 /* Altura exacta (método de McLeod): solo se usa para ajustar la app a un piano desafinado */
@@ -264,7 +274,7 @@ function heard(m,x){
   if(m==lastOk&&performance.now()-lastOkT<500)return;
   answer(m);
 }
-function off(txt){clearInterval(tm);str?.getTracks().forEach(t=>t.stop());ctx?.close();str=ctx=null;cal=false;$('cal').textContent='Ajustar a mi piano';$('mic').hidden=false;$('micoff').hidden=true;$('lvl').hidden=true;if(txt)$('sub').textContent=txt}
+function off(txt){clearInterval(tm);str?.getTracks().forEach(t=>t.stop());ctx?.close();str=ctx=null;cal=false;$('cal').textContent='Ajustar a mi piano';$('mic').hidden=false;$('micoff').hidden=true;if(txt)$('sub').textContent=txt}
 let busy=false;
 async function on(){
   if(busy)return false;busy=true;
@@ -274,9 +284,9 @@ async function on(){
     await ctx.resume();
     const an=ctx.createAnalyser();an.fftSize=4096;const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=50;ctx.createMediaStreamSource(str).connect(hp);hp.connect(an);
     const x=new Float32Array(4096),go=listener(ctx.sampleRate,heard,{target:wanted,cents:()=>o.cents});
-    tm=setInterval(()=>{an.getFloatTimeDomainData(x);const e=go(x,performance.now());$('lvl').firstChild.style.width=Math.min(100,Math.max(0,(Math.log10(e+1e-6)+3)*40))+'%'},25);
+    tm=setInterval(()=>{an.getFloatTimeDomainData(x);go(x,performance.now())},25);
     str.getTracks()[0].onended=()=>off('Se cortó el micrófono.');
-    $('mic').hidden=true;$('micoff').hidden=false;$('lvl').hidden=false;
+    $('mic').hidden=true;$('micoff').hidden=false;
     t0=performance.now();say('Tocá la nota roja','Te estoy escuchando.');return true;
   }catch(e){
     off();

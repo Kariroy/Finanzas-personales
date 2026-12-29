@@ -188,7 +188,7 @@ en Supabase (una sola vez):
 ## Lectura al piano (app aparte)
 
 La carpeta `piano/` es otra app independiente, en un solo `index.html`: muestra notas en el pentagrama,
-escucha el piano por el micrófono y dice si la nota tocada es la correcta. Claves de sol y fa, tres niveles,
+escucha el piano por el micrófono y dice si la nota tocada es la correcta. Claves de sol y fa, tres niveles o cantidad de notas a elección (3 a 17 por clave),
 alteraciones, y un teclado en pantalla que suena y se puede ocultar.
 
 - Se publica en `https://…pages.dev/piano/` y se instala como app aparte.
