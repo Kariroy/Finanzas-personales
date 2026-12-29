@@ -32,6 +32,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 <div class="in set">
 <select id="clave" aria-label="Clave"><option value="sol">Clave de sol</option><option value="fa">Clave de fa</option><option value="ambas">Las dos claves</option></select>
 <select id="nivel" aria-label="Nivel"><option value="0">Cinco notas</option><option value="1">Todo el pentagrama</option><option value="2">Líneas adicionales</option><option value="c">Elegir cantidad</option></select>
+<select id="modo" aria-label="Qué practicar"><option value="sueltas">Notas sueltas</option><option value="mel">Melodía</option></select>
 <select id="cant" aria-label="Cantidad de notas" hidden></select>
 <label><input type="checkbox" id="alt">Sostenidos y bemoles</label>
 </div>
@@ -88,7 +89,7 @@ const mid=(d,a=0)=>12*(Math.floor(d/7)+1)+S[d%7]+a, nom=(d,a)=>N[d%7]+(a>0?' sos
 const nomM=m=>{const p=m%12,i=S.indexOf(p);return i>=0?N[i]:N[S.indexOf(p-1)]+' sostenido'};
 // rangos en pasos diatónicos (octava*7+grado)
 const R={sol:[[28,32],[30,38],[26,42]],fa:[[21,25],[18,26],[14,30]]};
-let o={clave:'sol',nivel:'0',cant:'7',alt:false,oct:true,tec:true,cents:0,err:{}};
+let o={clave:'sol',nivel:'0',cant:'7',modo:'sueltas',alt:false,oct:true,tec:true,cents:0,err:{}};
 try{Object.assign(o,JSON.parse(localStorage.lectura||'{}'))}catch(e){}
 // Notas que entran en la práctica. Con cantidad elegida, parte de las cinco notas y crece: pentagrama y después líneas adicionales.
 function rango(c){
@@ -115,7 +116,25 @@ function pick(prev){
     }}
   return {...pool[Math.random()*pool.length|0]};
 }
-function fill(){const p=row[row.length-1];row=[];for(let i=0;i<6;i++)row.push(pick(row[i-1]||p));at=0;begin()}
+const mel=()=>o.modo=='mel';
+/* Melodía de 8 notas dentro del rango elegido: una idea de cuatro, su respuesta con el mismo arranque, y cierre en la tónica.
+   Se mueve casi siempre por grados vecinos. Con alteraciones usa Sol, Fa o Re mayor. */
+function melodia(prev){
+  const c=o.clave=='ambas'?(Math.random()<.5?'sol':'fa'):o.clave,[lo,hi]=rango(c),any=l=>l[Math.random()*l.length|0];
+  let best;
+  for(let t=0;t<3000;t++){
+    const [ton,al]=o.alt?any([[4,{3:1}],[3,{6:-1}],[1,{3:1,0:1}]]):[0,{}];
+    const st=()=>any([1,1,1,-1,-1,-1,2,-2]),a=st(),b=st(),d=[lo+(Math.random()*(hi-lo+1)|0)];
+    d.push(d[0]+a,d[0]+a+b);d.push(d[2]+st());d.push(d[3]+any([1,-1,2,-2,3,-3]));d.push(d[4]+a,d[4]+a+b);
+    const f=d[6]+any([1,-1,-1]);d.push(f);
+    if(f%7!=ton||![0,2,4].includes((d[0]-ton+7)%7)||d.some(x=>x<lo||x>hi)||new Set(d).size<4)continue;
+    const m=d.map(x=>({c,d:x,a:al[x%7]||0,m:mid(x,al[x%7]||0)}));
+    if(prev&&m[0].m==prev.m)continue;
+    best=m;if(!o.alt||m.some(n=>n.a))break;
+  }
+  return best;
+}
+function fill(){const p=row[row.length-1];row=mel()&&melodia(p)||[];if(!row.length)for(let i=0;i<6;i++)row.push(pick(row[i-1]||p));at=0;begin()}
 function begin(){t0=performance.now();tries=0;helped=false;lock=false;draw();paint()}
 function draw(){
   const g=14,two=o.clave=='ambas',ext=!two&&afuera(o.clave),b={sol:two?108:ext?116:100,fa:two?258:ext?146:100};
@@ -128,7 +147,7 @@ function draw(){
   const t=two?b.sol-4*g:b[o.clave]-4*g,u=two?b.fa:b[o.clave];
   s+=`<path d="M8 ${t}V${u}M${W-8} ${t}V${u}" stroke="var(--soft)" stroke-width="2"/>`;
   row.forEach((n,i)=>{
-    const x=112+i*72,z=n.c=='sol'?30:18,y=b[n.c]-(n.d-z)*g/2,f=i==at?'var(--red)':i<at?'var(--soft)':'var(--ink)';
+    const x=row.length>6?112+i*54:112+i*72,z=n.c=='sol'?30:18,y=b[n.c]-(n.d-z)*g/2,f=i==at?'var(--red)':i<at?'var(--soft)':'var(--ink)';
     for(let d=z-2;d>=n.d;d-=2){const q=b[n.c]-(d-z)*g/2;s+=`<line class="l" x1="${x-14}" x2="${x+14}" y1="${q}" y2="${q}"/>`}
     for(let d=z+10;d<=n.d;d+=2){const q=b[n.c]-(d-z)*g/2;s+=`<line class="l" x1="${x-14}" x2="${x+14}" y1="${q}" y2="${q}"/>`}
     const up=n.d<z+4;
@@ -158,7 +177,7 @@ function answer(m){
     if(dt<20000){sum+=dt;cnt++}
     lastOk=m;lastOkT=performance.now();lock=true;at++;draw();paint();
     say('¡Bien! '+nom(n.d,n.a),(dt/1000).toFixed(1).replace('.',',')+' segundos','good');
-    if(at<6){t0=performance.now();tries=0;helped=false;lock=false}else setTimeout(fill,300);
+    if(at<row.length){t0=performance.now();tries=0;helped=false;lock=false}else{if(mel())say('¡Melodía completa!','Ahí va otra.','good');setTimeout(fill,mel()?1100:300)}
   }else{
     if(!tries)o.err[k]=Math.min(6,(o.err[k]||0)+1);
     tries++;run=0;
@@ -178,10 +197,13 @@ function keys(){
 }
 $('kb').addEventListener('click',e=>{const m=e.target.closest('[data-m]')?.dataset.m;if(m){sound(+m);answer(+m)}});
 $('help').onclick=()=>{if(lock)return;const e=$('kb').querySelector(`[data-m="${row[at].m}"]`),s=$('sc');helped=true;run=0;stats();e.classList.add('show');const r=e.getBoundingClientRect(),q=s.getBoundingClientRect();s.scrollLeft+=r.left-q.left-s.clientWidth/2;say('Es '+nom(row[at].d,row[at].a),o.tec?'Está marcada en el teclado.':'')};
-$('skip').onclick=()=>{if(lock)return;row[at]=pick(row[at]);begin();say('Tocá la nota roja')};
-function cant(){$('cant').hidden=o.nivel!='c';for(const e of $('cant').options)e.textContent=e.value+' notas'+(o.clave=='ambas'?' por clave':'')}
+$('skip').onclick=()=>{if(lock)return;if(mel())fill();else{row[at]=pick(row[at]);begin()}say('Tocá la nota roja')};
+function cant(){
+  const pocas=o.nivel=='c'&&+o.cant<5,q=$('modo').options[1];if(pocas&&mel()){o.modo='sueltas';save()}
+  q.disabled=pocas;q.textContent=pocas?'Melodía (desde 5 notas)':'Melodía';$('modo').value=o.modo;$('skip').textContent=mel()?'Otra melodía':'Otra nota';
+  $('cant').hidden=o.nivel!='c';for(const e of $('cant').options)e.textContent=e.value+' notas'+(o.clave=='ambas'?' por clave':'')}
 $('cant').innerHTML=Array.from({length:15},(_,i)=>`<option value="${i+3}"></option>`).join('');cant();
-for(const i of['clave','nivel','cant','alt','oct']){const e=$(i),c=e.type=='checkbox';c?e.checked=o[i]:e.value=o[i];e.onchange=()=>{o[i]=c?e.checked:e.value;save();cant();if(i!='oct'){row=[];keys();fill();say('Tocá la nota roja')}}}
+for(const i of['clave','nivel','modo','cant','alt','oct']){const e=$(i),c=e.type=='checkbox';c?e.checked=o[i]:e.value=o[i];e.onchange=()=>{o[i]=c?e.checked:e.value;save();cant();if(i!='oct'){row=[];keys();fill();say('Tocá la nota roja')}}}
 $('zero').onclick=()=>{o.err={};ok=first=sum=cnt=run=0;save();stats();say('Tocá la nota roja','Progreso borrado.')};
 
 /* Altura exacta (método de McLeod): solo se usa para ajustar la app a un piano desafinado */
