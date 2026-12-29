@@ -23,14 +23,15 @@ button,select{font:inherit;color:inherit;min-height:44px;cursor:pointer}
 <style>
 h1{font-size:17px;font-weight:700;margin:0;flex:1}
 header{display:flex;align-items:center;gap:8px;padding:8px 16px}
+#cfg{width:44px;padding:0;border:1px solid transparent;border-radius:6px;background:none;display:grid;place-items:center}#cfg[aria-expanded=true]{border-color:var(--line);color:var(--red)}
 .set{display:flex;flex-wrap:wrap;gap:8px;padding-block:4px 0}
 .set select{flex:1 1 130px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 10px;font-size:16px}
 .set #tema{flex-basis:100%}
 .set label{display:flex;align-items:center;gap:8px;min-height:44px;padding-right:8px}
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 </style>
-<header><h1>Lectura al piano</h1></header>
-<div class="in set">
+<header class="in"><h1>Lectura al piano</h1><button id="cfg" aria-label="Configuración" aria-expanded="false" aria-controls="set"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M19.2 10.3L22.3 10.6L22.3 13.4L19.2 13.7L18.3 15.9L20.3 18.3L18.3 20.3L15.9 18.3L13.7 19.2L13.4 22.3L10.6 22.3L10.3 19.2L8.1 18.3L5.7 20.3L3.7 18.3L5.7 15.9L4.8 13.7L1.7 13.4L1.7 10.6L4.8 10.3L5.7 8.1L3.7 5.7L5.7 3.7L8.1 5.7L10.3 4.8L10.6 1.7L13.4 1.7L13.7 4.8L15.9 5.7L18.3 3.7L20.3 5.7L18.3 8.1Z"/><circle cx="12" cy="12" r="3.2"/></svg></button></header>
+<div class="in set" id="set" hidden>
 <select id="clave" aria-label="Clave"><option value="sol">Clave de sol</option><option value="fa">Clave de fa</option><option value="ambas">Las dos claves</option></select>
 <select id="nivel" aria-label="Nivel"><option value="0">Cinco notas</option><option value="1">Todo el pentagrama</option><option value="2">Líneas adicionales</option><option value="c">Elegir cantidad</option></select>
 <select id="modo" aria-label="Qué practicar"><option value="sueltas">Notas sueltas</option><option value="mel">Canciones</option></select>
@@ -162,7 +163,7 @@ function cancion(i){
 }
 function fill(){if(mel())return cancion();const p=row[row.length-1];row=[];for(let i=0;i<6;i++)row.push(pick(row[i-1]||p));otra()}
 function sigue(){if(mel()&&parte<partes.length-1){row=partes[++parte];otra()}else fill()}
-function otra(){at=0;falla=false;$('parte').textContent=mel()?`Parte ${parte+1} de ${partes.length}`:'';begin()}
+function otra(){at=0;falla=false;$('parte').textContent=mel()?`${T[tema].t} · Parte ${parte+1} de ${partes.length}`:'';begin()}
 function begin(){t0=performance.now();tries=0;helped=false;lock=false;draw();paint()}
 function draw(){
   const g=14,two=o.clave=='ambas',ext=!two&&afuera(o.clave),b={sol:two?108:ext?116:100,fa:two?258:ext?146:100};
@@ -238,6 +239,7 @@ function cant(){
   $('cant').hidden=o.nivel!='c';for(const e of $('cant').options)e.textContent=e.value+' notas'+(o.clave=='ambas'?' por clave':'')}
 $('cant').innerHTML=Array.from({length:15},(_,i)=>`<option value="${i+3}"></option>`).join('');cant();
 for(const i of['clave','nivel','modo','cant','alt','oct','rep']){const e=$(i),c=e.type=='checkbox';c?e.checked=o[i]:e.value=o[i];e.onchange=()=>{o[i]=c?e.checked:e.value;save();cant();if(i!='oct'&&i!='rep'){row=[];keys();fill();say('Tocá la nota roja')}}}
+$('cfg').onclick=()=>{const a=$('set').hidden;$('set').hidden=!a;$('cfg').setAttribute('aria-expanded',a)};
 $('tema').onchange=e=>{cancion(+e.target.value);say('Tocá la nota roja')};
 $('zero').onclick=()=>{o.err={};ok=first=sum=cnt=run=0;save();stats();say('Tocá la nota roja','Progreso borrado.')};
 
