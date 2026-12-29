@@ -12,13 +12,14 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#19171a);--ink:light-dark(#161416,#f3eff0);--soft:light-dark(#6a6468,#aaa2a7);--line:light-dark(#d9d4d7,#3b363a);--red:light-dark(#c4122f,#ff5b70);--ok:light-dark(#0b6e4f,#5ad1a4);--lac:#0e0d0f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+html,body{height:100%;overflow:hidden}
+body{position:relative;height:100dvh;margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Familjen Grotesk",system-ui,sans-serif;display:flex;flex-direction:column}
 button,select{font:inherit;color:inherit;min-height:44px;cursor:pointer}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .in{width:100%;max-width:1000px;margin:0 auto;padding-inline:16px}
+@media (max-height:480px){header{padding-block:2px!important}main{padding-block:2px!important}#msg{font-size:20px!important;margin:2px 0!important}.act{margin-top:4px!important}.act button{min-height:38px}.set{inset-block-start:48px!important;max-height:calc(100% - 48px)!important}}
 </style></head><body>
 <style>
 h1{font-size:17px;font-weight:700;margin:0;flex:1}
@@ -27,6 +28,9 @@ header{display:flex;align-items:center;gap:8px;padding:8px 16px}
 .set{display:flex;flex-wrap:wrap;gap:8px;padding-block:4px 0}
 .set select{flex:1 1 130px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 10px;font-size:16px}
 .set #tema{flex-basis:100%}
+.set{position:absolute;inset:60px 0 auto;z-index:5;background:var(--bg);max-height:calc(100% - 60px);overflow-y:auto;padding-bottom:16px;border-bottom:1px solid var(--line);box-shadow:0 14px 24px #0003}
+.aj{flex:1 1 100%;border-top:1px solid var(--line);margin-top:4px;padding-top:10px;font-size:15px}.aj h2{font-size:16px;margin:0}.aj p{margin:6px 0;color:var(--soft)}
+.aj button{background:none;border:1px solid var(--line);border-radius:6px;padding:0 14px;margin:4px 8px 4px 0}
 .set label{display:flex;align-items:center;gap:8px;min-height:44px;padding-right:8px}
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 </style>
@@ -39,10 +43,16 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 <select id="tema" aria-label="Canción" hidden></select>
 <label><input type="checkbox" id="alt">Sostenidos y bemoles</label>
 <label><input type="checkbox" id="rep">Repetir hasta que salga perfecto</label>
+<div class="aj"><h2>Ajustes del piano</h2>
+<label><input type="checkbox" id="oct" checked>Exigir la octava exacta</label>
+<p id="tune">Si tu piano está desafinado, tocá Ajustar y después el La que está arriba del Do central.</p>
+<button id="cal">Ajustar a mi piano</button><button id="micoff" hidden>Apagar micrófono</button><button id="zero">Olvidar qué notas me cuestan</button>
+<p>Tocá una nota por vez, con el dispositivo cerca del piano. El sonido se analiza en tu dispositivo y no se graba.</p>
+</div>
 </div>
 <style>
-main{flex:1;display:flex;flex-direction:column;justify-content:center;padding-block:10px}
-#staff{display:block;width:100%;max-height:44vh}
+main{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding-block:10px}
+#staff{display:block;width:100%;flex:0 1 auto;min-height:0;max-height:60vh}
 #staff .l{stroke:var(--soft);stroke-width:1.2}
 #staff text{font:700 17px "Familjen Grotesk",sans-serif;text-anchor:middle}#staff .cp{font-size:32px}
 #msg{font-size:clamp(24px,5vw,34px);font-weight:700;line-height:1.1;text-align:center;margin:8px 0 4px;min-height:1.1em}
@@ -61,32 +71,16 @@ main{flex:1;display:flex;flex-direction:column;justify-content:center;padding-bl
 <div class="act"><button id="mic">Activar micrófono</button><button id="help">Ver dónde está</button><button id="skip">Otra nota</button><button id="tec" aria-controls="lac">Ocultar teclado</button></div>
 </main>
 <style>
-.st{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding-block:8px 12px;text-align:center}
-.st b{display:block;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}.st span{font-size:14px;color:var(--soft)}
-#weak{text-align:center;margin:0;padding-bottom:10px;font-size:15px}
-</style>
-<div class="in st"><div><b id="s1">0</b><span>Aciertos</span></div><div><b id="s2">–</b><span>A la primera</span></div><div><b id="s3">–</b><span>Por nota</span></div><div><b id="s4">0</b><span>Racha</span></div></div>
-<p id="weak" class="in" hidden></p>
-<style>
 .lac{background:var(--lac);border-top:6px solid #a50f28;padding:12px 0 0}
 .sc{overflow-x:auto}
-#kb{position:relative;display:flex;margin:0 auto;height:clamp(110px,20vh,170px);max-width:1240px;padding:0 6px}
+#kb{position:relative;display:flex;margin:0 auto;height:clamp(76px,20vh,170px);max-width:1240px;padding:0 6px}
 #kb button{border:0;padding:0;min-height:0;touch-action:manipulation}
 .w{flex:1 0 30px;background:linear-gradient(#e9e6e4,#fff 14%);border-right:1px solid #8d888b!important;border-radius:0 0 5px 5px;color:#5b5558!important;font-size:13px!important;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px!important;position:relative}
 .bw{position:relative;width:0;z-index:1}
 .k{position:absolute;left:-10px;width:20px;height:62%;background:linear-gradient(#2c292d,#0b0a0c);border-radius:0 0 4px 4px}
 #kb .hit{background:#23a477}#kb .miss{background:#dd2c48}#kb .show{background:#ffc2cb;box-shadow:inset 0 -30px 0 #dd2c48}
-details{background:var(--lac);color:#e9e4e7;padding:4px 0 14px;font-size:15px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
-details label{display:flex;gap:10px;align-items:center;min-height:44px}details p{margin:6px 0;max-width:66ch}
-details button{background:none;border:1px solid #5b5558;border-radius:6px;padding:0 14px;margin:4px 8px 4px 0}
 </style>
 <div class="lac" id="lac"><div class="sc" id="sc"><div id="kb"></div></div></div>
-<details><summary class="in">Ajustes del piano</summary><div class="in">
-<label><input type="checkbox" id="oct" checked>Exigir la octava exacta</label>
-<p id="tune">Si tu piano está desafinado, tocá Ajustar y después el La que está arriba del Do central.</p>
-<button id="cal">Ajustar a mi piano</button><button id="micoff" hidden>Apagar micrófono</button><button id="zero">Borrar mi progreso</button>
-<p>Tocá una nota por vez, con el dispositivo cerca del piano. El sonido se analiza en tu dispositivo y no se graba.</p>
-</div></details>
 <script>
 {
 const G={"sol": "M314 801Q300 854 291 906Q282 958 282 1012Q282 1059 288 1100Q295 1142 307 1177Q320 1217 341 1252Q362 1288 386 1311Q409 1334 427 1334Q451 1334 493 1249Q514 1206 524 1156Q534 1106 534 1049Q534 978 515 908Q496 837 460 775Q423 713 372 666L407 498Q422 500 432 501Q442 502 447 502Q508 502 556 468Q604 433 632 377Q661 321 661 254Q661 177 622 116Q582 54 503 25Q508 8 532 -117Q538 -147 541 -164Q544 -182 545 -195Q546 -208 546 -225Q546 -275 522 -314Q497 -354 456 -376Q414 -398 363 -398Q311 -398 271 -378Q231 -359 208 -324Q185 -290 185 -245Q185 -197 212 -165Q238 -133 287 -133Q329 -133 356 -164Q382 -194 382 -236Q382 -272 357 -299Q332 -326 292 -326H282Q308 -365 364 -365Q433 -365 472 -320Q511 -275 511 -205Q511 -188 507 -160Q503 -131 493 -91Q483 -51 478 -25Q472 1 470 12Q436 2 390 2Q304 2 222 52Q142 102 96 184Q50 266 50 361Q50 451 91 530Q132 609 192 675Q253 741 314 801ZM341 826Q364 838 390 870Q416 903 440 945Q464 987 479 1030Q494 1072 494 1106Q494 1142 483 1163Q472 1184 445 1184Q421 1184 398 1162Q376 1140 358 1104Q341 1067 331 1022Q321 977 321 930Q321 898 328 872Q334 846 341 826ZM495 55Q593 97 593 227Q593 270 571 306Q549 341 512 362Q475 383 429 383ZM398 379Q371 373 347 354Q323 334 308 306Q294 279 294 248Q294 223 307 196Q320 170 339 154Q352 142 365 136Q380 129 380 123Q380 120 370 117Q332 126 302 151Q271 176 254 212Q236 247 236 287Q236 330 254 370Q271 410 302 442Q334 474 374 490L345 641Q229 547 174 456Q120 366 120 277Q120 212 154 156Q188 100 247 66Q306 31 380 31Q400 31 420 35Q441 39 464 45Z", "fa": "M50 123Q216 231 288 301Q336 348 373 408Q410 469 432 536Q453 603 453 669Q453 728 435 774Q417 819 383 845Q349 871 302 871Q284 871 264 867Q245 863 224 855Q181 839 158 814Q135 788 135 765Q135 756 143 752Q151 748 158 748Q168 748 183 752Q190 754 196 755Q203 756 210 756Q248 756 272 734Q296 711 296 674Q296 638 266 612Q236 586 195 586Q146 586 111 617Q76 648 76 697Q76 756 109 802Q142 848 198 874Q255 900 324 900Q400 900 460 867Q520 834 556 776Q591 719 591 646Q591 551 538 464Q511 419 476 379Q442 339 389 298Q336 256 256 208Q176 160 57 101ZM687 809Q710 809 726 793Q742 777 742 754Q742 731 726 716Q710 700 687 700Q664 700 648 716Q632 731 632 754Q632 777 648 793Q664 809 687 809ZM687 589Q710 589 726 573Q742 557 742 534Q742 511 726 496Q710 480 687 480Q664 480 648 496Q632 511 632 534Q632 557 648 573Q664 589 687 589Z", "sos": "M97 46V189L50 177V277L97 290V486H128V298L195 314V509H226V322L275 333V234L226 220V77L275 89V-14L226 -26V-214H195V-34L128 -52V-247H97V-59L50 -71V32ZM195 70V214L128 197V54Z", "bem": "M50 615H81V225Q118 262 165 262Q197 262 223 240Q249 219 249 178Q249 146 230 119Q211 92 179 65L110 6Q91 -10 76 -26Q61 -41 50 -55ZM81 12Q107 40 125 64Q143 87 153 105Q164 124 170 140Q175 156 175 170Q175 198 162 210Q149 223 134 223Q118 223 102 212Q87 200 81 180Z"};
@@ -107,7 +101,7 @@ function rango(c){
 }
 const afuera=c=>rango(c)[0]<R[c][1][0]||rango(c)[1]>R[c][1][1];
 const save=()=>{try{localStorage.lectura=JSON.stringify(o)}catch(e){}};
-let row=[],at=0,t0=0,tries=0,ok=0,first=0,sum=0,cnt=0,run=0,lastOk=-1,lastOkT=0,lock=false,helped=false,falla=false; // falla: hubo un error o una ayuda en este pentagrama
+let row=[],at=0,tries=0,lastOk=-1,lastOkT=0,lock=false,helped=false,falla=false; // falla: hubo un error o una ayuda en este pentagrama
 const key=n=>n.c+n.d+'/'+n.a;
 function pick(prev){
   const pool=[];
@@ -164,7 +158,7 @@ function cancion(i){
 function fill(){if(mel())return cancion();const p=row[row.length-1];row=[];for(let i=0;i<6;i++)row.push(pick(row[i-1]||p));otra()}
 function sigue(){if(mel()&&parte<partes.length-1){row=partes[++parte];otra()}else fill()}
 function otra(){at=0;falla=false;$('parte').textContent=mel()?`${T[tema].t} · Parte ${parte+1} de ${partes.length}`:'';begin()}
-function begin(){t0=performance.now();tries=0;helped=false;lock=false;draw();paint()}
+function begin(){tries=0;helped=false;lock=false;draw();paint()}
 function draw(){
   const g=14,two=o.clave=='ambas',ext=!two&&afuera(o.clave),b={sol:two?108:ext?116:100,fa:two?258:ext?146:100};
   const H=two?322:ext?178:146,W=520;let s='';
@@ -193,12 +187,6 @@ function draw(){
   const e=$('staff');e.setAttribute('viewBox',`0 0 ${W} ${H}`);e.innerHTML=s;
 }
 function say(a,b,c){$('msg').textContent=a;$('msg').className=c||'';$('sub').textContent=b||''}
-function stats(){
-  $('s1').textContent=ok;$('s2').textContent=ok?Math.round(first/ok*100)+'%':'–';
-  $('s3').textContent=cnt?(sum/cnt/1000).toFixed(1).replace('.',',')+' s':'–';$('s4').textContent=run;
-  const w=Object.entries(o.err).filter(e=>e[1]>=2).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>{const c=k.startsWith('sol')?'sol':'fa',[d,a]=k.slice(c.length).split('/').map(Number);return nom(d,a)+' en clave de '+c});
-  $('weak').hidden=!w.length;$('weak').textContent='Más te cuestan, y salen más seguido: '+w.join(', ')+'.';
-}
 function mark(m,c){const e=$('kb').querySelector(`[data-m="${m}"]`);if(e){e.classList.add(c);setTimeout(()=>e.classList.remove(c),650)}}
 function paint(){$('kb').querySelectorAll('.show').forEach(e=>e.classList.remove('show'))}
 function answer(m){
@@ -206,19 +194,17 @@ function answer(m){
   const n=row[at],hit=o.oct?m==n.m:(m-n.m)%12==0,k=key(n);
   mark(m,hit?'hit':'miss');
   if(hit){
-    const dt=performance.now()-t0;ok++;
-    if(!tries&&!helped){first++;run++;if(o.err[k])o.err[k]--}
-    if(dt<20000){sum+=dt;cnt++}
+    if(!tries&&!helped&&o.err[k])o.err[k]--;
     lastOk=m;lastOkT=performance.now();lock=true;at++;draw();paint();
-    say('¡Bien! '+nom(n.d,n.a),(dt/1000).toFixed(1).replace('.',',')+' segundos','good');
-    if(at<row.length){t0=performance.now();tries=0;helped=false;lock=false}else if(o.rep&&falla){say('Otra vez','Repetí el pentagrama hasta que salga perfecto.');setTimeout(otra,1100)}
+    say('¡Bien! '+nom(n.d,n.a),'','good');
+    if(at<row.length){tries=0;helped=false;lock=false}else if(o.rep&&falla){say('Otra vez','Repetí el pentagrama hasta que salga perfecto.');setTimeout(otra,1100)}
     else{if(mel()||o.rep)say(mel()&&parte==partes.length-1?'¡Canción completa!':o.rep?'¡Perfecto!':'¡Bien!',!mel()?'Ahí va otro.':parte<partes.length-1?'Seguí con la parte que viene.':'Ahí va otra canción.','good');setTimeout(sigue,mel()||o.rep?1100:300)}
   }else{
     if(!tries)o.err[k]=Math.min(6,(o.err[k]||0)+1);
-    tries++;run=0;falla=true;
+    tries++;falla=true;
     say('Tocaste '+nomM(m),(m-n.m)%12==0?(m<n.m?'Es la misma nota, pero más aguda.':'Es la misma nota, pero más grave.'):m<n.m?'La nota roja es más aguda.':'La nota roja es más grave.','bad');
   }
-  save();stats();
+  save();
 }
 function keys(){
   const r=(o.clave=='ambas'?['sol','fa']:[o.clave]).map(rango);
@@ -231,7 +217,7 @@ function keys(){
   $('kb').innerHTML=h;const s=$('sc');s.scrollLeft=(s.scrollWidth-s.clientWidth)/2;
 }
 $('kb').addEventListener('click',e=>{const m=e.target.closest('[data-m]')?.dataset.m;if(m){sound(+m);answer(+m)}});
-$('help').onclick=()=>{if(lock)return;const e=$('kb').querySelector(`[data-m="${row[at].m}"]`),s=$('sc');helped=true;run=0;falla=true;stats();e.classList.add('show');const r=e.getBoundingClientRect(),q=s.getBoundingClientRect();s.scrollLeft+=r.left-q.left-s.clientWidth/2;say('Es '+nom(row[at].d,row[at].a),o.tec?'Está marcada en el teclado.':'')};
+$('help').onclick=()=>{if(lock)return;const e=$('kb').querySelector(`[data-m="${row[at].m}"]`),s=$('sc');helped=true;falla=true;e.classList.add('show');const r=e.getBoundingClientRect(),q=s.getBoundingClientRect();s.scrollLeft+=r.left-q.left-s.clientWidth/2;say('Es '+nom(row[at].d,row[at].a),o.tec?'Está marcada en el teclado.':'')};
 $('skip').onclick=()=>{if(lock)return;if(mel())fill();else{row[at]=pick(row[at]);begin()}say('Tocá la nota roja')};
 function cant(){
   const pocas=o.nivel=='c'&&+o.cant<5,q=$('modo').options[1];if(pocas&&mel()){o.modo='sueltas';save()}
@@ -241,7 +227,7 @@ $('cant').innerHTML=Array.from({length:15},(_,i)=>`<option value="${i+3}"></opti
 for(const i of['clave','nivel','modo','cant','alt','oct','rep']){const e=$(i),c=e.type=='checkbox';c?e.checked=o[i]:e.value=o[i];e.onchange=()=>{o[i]=c?e.checked:e.value;save();cant();if(i!='oct'&&i!='rep'){row=[];keys();fill();say('Tocá la nota roja')}}}
 $('cfg').onclick=()=>{const a=$('set').hidden;$('set').hidden=!a;$('cfg').setAttribute('aria-expanded',a)};
 $('tema').onchange=e=>{cancion(+e.target.value);say('Tocá la nota roja')};
-$('zero').onclick=()=>{o.err={};ok=first=sum=cnt=run=0;save();stats();say('Tocá la nota roja','Progreso borrado.')};
+$('zero').onclick=()=>{o.err={};save();say('Tocá la nota roja','Listo, todas las notas salen por igual.')};
 
 /* Altura exacta (método de McLeod): solo se usa para ajustar la app a un piano desafinado */
 function pitch(x,sr){
@@ -346,7 +332,7 @@ async function on(){
     tm=setInterval(()=>{an.getFloatTimeDomainData(x);go(x,performance.now())},25);
     str.getTracks()[0].onended=()=>off('Se cortó el micrófono.');
     $('mic').hidden=true;$('micoff').hidden=false;
-    t0=performance.now();say('Tocá la nota roja','Te estoy escuchando.');return true;
+    say('Tocá la nota roja','Te estoy escuchando.');return true;
   }catch(e){
     off();
     say('Sin micrófono',e.name=='NotFoundError'?'No encontré un micrófono en este dispositivo.':'Falta el permiso: habilitá el micrófono para esta página en el navegador y probá otra vez.');return false;
@@ -357,7 +343,7 @@ function tec(){$('lac').hidden=!o.tec;$('tec').textContent=o.tec?'Ocultar teclad
 $('tec').onclick=()=>{o.tec=!o.tec;save();tec();if(o.tec){const c=$('sc');c.scrollLeft=(c.scrollWidth-c.clientWidth)/2}};
 $('cal').onclick=async()=>{if(!str&&!await on()){$('tune').textContent='Para ajustar hace falta el micrófono.';return}cal=true;$('cal').textContent='Esperando el La…'};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)ctx?.resume()});
-keys();tec();fill();stats();
+keys();tec();fill();
 if(!o.tec)$('sub').textContent='Activá el micrófono para empezar.';
 }
 </script>
