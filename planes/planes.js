@@ -24,6 +24,7 @@ if(!state.routineDone || typeof state.routineDone !== "object") state.routineDon
 normalizeData();
 if(!Array.isArray(state.notes)) state.notes = [];
 if(!Array.isArray(state.goals)) state.goals = [];
+state.people = peData(state.people);
 state.aprender = aprData(state.aprender);
 // Al abrir la app se empieza siempre por Rutinas (la vista principal).
 state.mode = "routines";
@@ -164,12 +165,13 @@ function snap(v){ return Math.round(v / GRID) * GRID; }
 function cardH(id){ var el = els[id]; return (el && el.offsetHeight) || H; }
 
 // ---------- historial ----------
-function snapshot(){ return JSON.stringify({ portfolios: state.portfolios, programs: state.programs, projects: state.projects, routines: state.routines, routineDone: state.routineDone, today: state.today, tdLists: state.tdLists, rtGroups: state.rtGroups, notes: state.notes, goals: state.goals, current: state.current }); }
+function snapshot(){ return JSON.stringify({ portfolios: state.portfolios, programs: state.programs, projects: state.projects, routines: state.routines, routineDone: state.routineDone, today: state.today, tdLists: state.tdLists, rtGroups: state.rtGroups, notes: state.notes, goals: state.goals, people: state.people, current: state.current }); }
 function pushHist(s){
   hist.push(s || snapshot());
   if(hist.length > 200) hist.shift();
   fut = [];
 }
+function peData(l){ return (Array.isArray(l) ? l : []).filter(function(p){ return p && typeof p === "object" && p.id && typeof p.name === "string"; }); }
 // Completa o corrige datos viejos o incompletos (por ejemplo un proyecto sin posición del
 // mapa) para que nunca rompan la app: sin esto, un solo dato raro trababa toda la pantalla.
 function normalizeData(){
@@ -243,6 +245,7 @@ function restore(s){
   normalizeData();
   state.notes = o.notes || [];
   state.goals = o.goals || [];
+  state.people = o.people || [];
   state.current = o.current;
   sel = null;
   save();
@@ -328,6 +331,7 @@ function renderAll(){
   renderToday();
   renderRoutines();
   renderNotes();
+  renderPeople();
   renderGoals();
   renderAprender();
   renderCards();
@@ -1314,6 +1318,7 @@ $("newTask").addEventListener("click", function(){
   if(state.mode === "routines"){ closeSideMobile(); rtOpen(null); return; }
   if(state.mode === "today"){ closeSideMobile(); $("tdNew").focus(); return; }
   if(state.mode === "notes"){ closeSideMobile(); ntEditOpen(null); return; }
+  if(state.mode === "people"){ closeSideMobile(); peEditOpen(null); return; }
   if(state.mode === "goals"){ closeSideMobile(); glEditOpen(null); return; }
   var r = canvas.getBoundingClientRect();
   var c = toWorld(r.left + r.width / 2, r.top + r.height / 2), t;
@@ -2700,6 +2705,93 @@ $("ntCat").addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.pre
 $("ntBody").addEventListener("keydown", function(e){ if(e.key === "Enter" && (e.ctrlKey || e.metaKey)){ e.preventDefault(); $("ntSave").click(); } });
 document.addEventListener("keydown", function(e){ if(e.key === "Escape" && !$("ntSheet").hidden) ntEditClose(); });
 
+// ---------- personas ----------
+// state.people: [{ id, name, contact, desc, bday ("MM-DD"), byear (año, si se sabe), created, updated }]
+// Una lista simple. Los cumpleaños de los próximos 30 días van primero; el resto, por nombre.
+var peQuery = "", peEditing = null;
+
+function peById(id){ for(var i = 0; i < state.people.length; i++) if(state.people[i].id === id) return state.people[i]; return null; }
+// Días que faltan para el próximo cumpleaños (0 = hoy) y cuántos cumple, si se sabe el año.
+function peNext(p){
+  if(!/^\d\d-\d\d$/.test(p.bday || "")) return null;
+  var t = rtToday(), m = +p.bday.slice(0, 2) - 1, d = +p.bday.slice(3), y = t.getFullYear(), day = function(x){ return Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()); };
+  if(day(new Date(y, m, d)) < day(t)) y++;
+  return { days: Math.round((day(new Date(y, m, d)) - day(t)) / 864e5), age: p.byear ? y - p.byear : null };
+}
+function peBday(p){ return +p.bday.slice(3) + " de " + RT_MONTHS[+p.bday.slice(0, 2) - 1] + (p.byear ? " de " + p.byear : ""); }
+
+function renderPeople(){
+  var box = $("people");
+  box.hidden = state.mode !== "people";
+  if(box.hidden) return;
+  var q = ntNorm(peQuery), all = state.people, list = all.filter(function(p){
+    return !q || ntNorm([p.name, p.contact, p.desc, p.bday ? peBday(p) : ""].join(" ")).indexOf(q) >= 0;
+  }).map(function(p){ var n = peNext(p); return { p: p, n: n, near: n && n.days <= 30 ? n.days : 99 }; });
+  list.sort(function(a, b){ return a.near - b.near || a.p.name.localeCompare(b.p.name, "es"); });
+  $("peCount").textContent = all.length ? (list.length === all.length ? "" : list.length + " de ") + all.length + (all.length === 1 ? " persona" : " personas") : "";
+  $("peList").innerHTML = !all.length ? '<div class="rt-empty">Todavía no anotaste a nadie.<br>Tocá «+ persona» para guardar quién es y cuándo cumple.</div>'
+    : !list.length ? '<div class="rt-empty">No se encontró a nadie con esa búsqueda.</div>'
+    : list.map(function(x){
+      var p = x.p, n = x.n, near = x.near <= 30, cu = p.bday ? '<span class="pe-bd">🎂 ' + peBday(p) + "</span>" : "";
+      if(near) cu += '<span class="nt-cat">' + (n.days === 0 ? "hoy" : n.days === 1 ? "mañana" : "en " + n.days + " días") + (n.age > 0 ? " · cumple " + n.age : "") + "</span>";
+      return '<div class="rt-item nt-item" data-id="' + esc(p.id) + '" tabindex="0" role="button" style="--c:' + (near ? "var(--doing)" : "var(--line-2)") + '"><div class="rt-main"><div class="rt-name">' + esc(p.name) + "</div>" +
+        (p.desc ? '<div class="nt-pv pe-desc">' + esc(p.desc) + "</div>" : "") +
+        (cu || p.contact ? '<div class="rt-meta">' + cu + (p.contact ? '<span class="nt-when">' + esc(p.contact) + "</span>" : "") + "</div>" : "") +
+        '</div><span class="nt-go">›</span></div>';
+    }).join("");
+}
+$("peSearch").addEventListener("input", function(e){ peQuery = e.target.value; renderPeople(); });
+$("peList").addEventListener("click", function(e){ var it = e.target.closest(".nt-item"); if(it) peEditOpen(it.dataset.id); });
+$("peList").addEventListener("keydown", function(e){
+  var it = e.target.closest(".nt-item");
+  if(it && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); peEditOpen(it.dataset.id); }
+});
+$("peAdd").addEventListener("click", function(){ peEditOpen(null); });
+
+$("peMonth").innerHTML = '<option value="">–</option>' + RT_MONTHS.map(function(m, i){ return '<option value="' + (i < 9 ? "0" : "") + (i + 1) + '">' + m + "</option>"; }).join("");
+function peEditOpen(id){
+  var p = id ? peById(id) : null;
+  peEditing = p;
+  $("peEdTitle").textContent = p ? "Editar persona" : "Nueva persona";
+  $("peName").value = p ? p.name : "";
+  $("peDesc").value = p ? p.desc || "" : "";
+  $("peContact").value = p ? p.contact || "" : "";
+  $("peDay").value = p && p.bday ? +p.bday.slice(3) : "";
+  $("peMonth").value = p && p.bday ? p.bday.slice(0, 2) : "";
+  $("peYear").value = p && p.byear ? p.byear : "";
+  $("peDel").hidden = !p;
+  $("peErr").textContent = "";
+  $("peSheet").hidden = false;
+  if(!p) setTimeout(function(){ $("peName").focus(); }, 30);
+}
+function peEditClose(){ $("peSheet").hidden = true; peEditing = null; }
+$("peSave").addEventListener("click", function(){
+  var one = function(id){ return $(id).value.replace(/\s+/g, " ").trim(); }, bad = function(t, id){ $("peErr").textContent = t; $(id).focus(); };
+  var name = one("peName"), d = one("peDay"), m = $("peMonth").value, y = one("peYear");
+  if(!name) return bad("Poné un nombre.", "peName");
+  if(!!d !== !!m) return bad("Para el cumpleaños hacen falta el día y el mes.", d ? "peMonth" : "peDay");
+  if(d && !(+d >= 1 && +d <= new Date(2024, +m, 0).getDate())) return bad("Ese día no existe en ese mes.", "peDay");
+  if(y && !d) return bad("Poné también el día y el mes.", "peDay");
+  if(y && !(+y >= 1900 && +y <= new Date().getFullYear())) return bad("Revisá el año.", "peYear");
+  var p = peEditing, now = Date.now(), v = { name: name, desc: $("peDesc").value.trim(), contact: one("peContact"), bday: d ? m + "-" + (+d < 10 ? "0" : "") + +d : "", byear: y ? +y : null, updated: now };
+  peEditClose();
+  rtChange(function(){
+    if(p && peById(p.id)) Object.assign(peById(p.id), v);
+    else state.people.push(Object.assign({ id: uid(), created: now }, v));
+  });
+});
+$("peDel").addEventListener("click", function(){
+  var p = peEditing; if(!p) return;
+  peEditClose();
+  ask({ title: "¿Borrar a «" + p.name + "»?", ok: "borrar", danger: true }, function(){
+    rtChange(function(){ state.people = state.people.filter(function(x){ return x.id !== p.id; }); });
+  });
+});
+$("peCancel").addEventListener("click", peEditClose);
+$("peSheet").addEventListener("click", function(e){ if(e.target === e.currentTarget) peEditClose(); });
+["peName", "peContact", "peDay", "peYear"].forEach(function(id){ $(id).addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); $("peSave").click(); } }); });
+document.addEventListener("keydown", function(e){ if(e.key === "Escape" && !$("peSheet").hidden) peEditClose(); });
+
 // ---------- objetivos (SMART) ----------
 // state.goals: [{ id, title, project, cat, S, A, R, kind: "num" | "rt", from, due, created,
 //   num: start, target, unit, review ("none" | "week" | "month"), lastReview, checkins [{ id, date, value, note }]
@@ -3089,7 +3181,7 @@ var sync = { at: null, timer: null, busy: false, pending: false };
 
 function setSync(text){ $("syncState").textContent = text; }
 
-function payload(){ return { portfolios: state.portfolios, programs: state.programs, projects: state.projects, routines: state.routines, routineDone: state.routineDone, today: state.today, tdLists: state.tdLists, rtGroups: state.rtGroups, notes: state.notes, goals: state.goals, aprender: state.aprender }; }
+function payload(){ return { portfolios: state.portfolios, programs: state.programs, projects: state.projects, routines: state.routines, routineDone: state.routineDone, today: state.today, tdLists: state.tdLists, rtGroups: state.rtGroups, notes: state.notes, goals: state.goals, people: state.people, aprender: state.aprender }; }
 
 // Reemplaza programas y proyectos por los de otra copia, conservando la vista local.
 function applyData(d){
@@ -3104,6 +3196,7 @@ function applyData(d){
   normalizeData();
   state.notes = Array.isArray(d.notes) ? d.notes : [];
   state.goals = Array.isArray(d.goals) ? d.goals : [];
+  state.people = peData(d.people);
   state.aprender = aprData(d.aprender);
   if(window.PlanesAprender) window.PlanesAprender.reload();
   if(!proj()) state.current = state.projects[0] ? state.projects[0].id : null;
@@ -3142,7 +3235,7 @@ function push(){
 
 // Trae la versión de la nube si otro dispositivo la cambió (y acá no hay cambios sin subir).
 function pull(){
-  if(!user || sync.pending || sync.busy || editing || drag || !$("glSheet").hidden || !$("ntSheet").hidden) return;
+  if(!user || sync.pending || sync.busy || editing || drag || !$("glSheet").hidden || !$("ntSheet").hidden || !$("peSheet").hidden) return;
   if(window.PlanesAprender && window.PlanesAprender.busy()) return;
   sb.from("planes_datos").select("updated_at").eq("user_id", user.id).maybeSingle().then(function(r){
     if(r.error || !r.data || r.data.updated_at === sync.at) return;
@@ -3162,7 +3255,7 @@ function onSession(s){
   if(!user){
     // Sin sesión: no dejar a la vista datos de la cuenta anterior.
     storeKey = KEY; sync.at = null; clearTimeout(sync.timer); sync.pending = false;
-    state.portfolios = []; state.programs = []; state.projects = []; state.routines = []; state.routineDone = {}; state.today = []; state.tdLists = [{ id: "principal", name: "Principal" }]; state.rtGroups = [{ id: "principal", name: "Personal" }]; state.notes = []; state.goals = []; state.current = null; state.aprender = { skills: [], current: null };
+    state.portfolios = []; state.programs = []; state.projects = []; state.routines = []; state.routineDone = {}; state.today = []; state.tdLists = [{ id: "principal", name: "Principal" }]; state.rtGroups = [{ id: "principal", name: "Personal" }]; state.notes = []; state.goals = []; state.people = []; state.current = null; state.aprender = { skills: [], current: null };
     if(window.PlanesAprender) window.PlanesAprender.reload();
     hist = []; fut = []; sel = null;
     renderAll();
@@ -3254,7 +3347,7 @@ if(REMOTE){
     $("signInBtn").disabled = $("signUpBtn").disabled = true;
   } else {
     // Mientras se sabe si hay sesión, no mostrar datos locales de nadie.
-    state.portfolios = []; state.programs = []; state.projects = []; state.routines = []; state.routineDone = {}; state.today = []; state.tdLists = [{ id: "principal", name: "Principal" }]; state.rtGroups = [{ id: "principal", name: "Personal" }]; state.notes = []; state.goals = []; state.current = null; state.aprender = { skills: [], current: null };
+    state.portfolios = []; state.programs = []; state.projects = []; state.routines = []; state.routineDone = {}; state.today = []; state.tdLists = [{ id: "principal", name: "Principal" }]; state.rtGroups = [{ id: "principal", name: "Personal" }]; state.notes = []; state.goals = []; state.people = []; state.current = null; state.aprender = { skills: [], current: null };
     if(window.PlanesAprender) window.PlanesAprender.reload();
     renderAll();
     var params = new URLSearchParams(location.hash.slice(1) + "&" + location.search.slice(1));

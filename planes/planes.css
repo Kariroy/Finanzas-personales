@@ -538,7 +538,7 @@ select.btn { text-align: left; appearance: none; background-image: linear-gradie
 .nt-filters button { --c: var(--doing); border: 1px solid var(--line); background: none; border-radius: 999px; padding: 6px 12px; cursor: pointer; color: var(--muted); font-size: 11px; }
 .nt-filters button:hover { color: var(--text); border-color: var(--line-2); }
 .nt-filters button.on { color: var(--text); font-weight: 700; border-color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
-#ntList { margin: 8px 0 24px; display: flex; flex-direction: column; }
+#ntList, #peList { margin: 8px 0 24px; display: flex; flex-direction: column; }
 .nt-item { border-left-color: var(--c); }
 .nt-item:focus-visible { outline: 2px solid var(--doing); outline-offset: 1px; }
 .nt-item:hover { border-color: var(--line-2); border-left-color: var(--c); }
@@ -578,12 +578,15 @@ select.btn { text-align: left; appearance: none; background-image: linear-gradie
 .nt-hint { color: var(--faint); margin-left: 6px; }
 @media (min-width: 801px) { .nt-box textarea { font-size: 13px; } .nt-search input { font-size: 13px; } }
 .nt .rt-inner[hidden] { display: none; }
+/* ---------- personas ---------- */
+.pe-desc { white-space: normal; }
+.pe-bd { color: var(--text); }
 /* ---------- aprender (planes/aprender.js) ---------- */
 .apr { position: absolute; left: 0; right: 0; bottom: 0; top: calc(56px + var(--sat)); background: var(--bg); border-top: 1px solid var(--line); }
 .apr[hidden] { display: none; }
 @media (max-width: 800px) { .apr { top: calc(60px + var(--sat)); } }
 
-/* Con 5 vistas, en pantallas angostas solo la elegida muestra el nombre. */
+/* Con 6 vistas, en pantallas angostas solo la elegida muestra el nombre. */
 @media (max-width: 440px) {
   .seg button { padding: 6px 10px; }
   .seg button:not(.on) .lbl { display: none; }
@@ -679,7 +682,7 @@ select.btn { text-align: left; appearance: none; background-image: linear-gradie
 .gl-mt { margin-top: 10px; }
 .gl-hint { color: var(--faint); font-size: 10.5px; margin-top: 8px; }
 @media (min-width: 801px) { .gl-box textarea, .gl-box select, .gl-ci input { font-size: 13px; } }
-/* Con 5 vistas, en pantallas angostas los botones se achican un poco más. */
+/* Con 6 vistas, en pantallas angostas los botones se achican un poco más. */
 @media (max-width: 440px) { .seg button { padding: 6px 8px; } }
 .gl .rt-inner[hidden] { display: none; }
 .gl-chart { max-height: 200px; }

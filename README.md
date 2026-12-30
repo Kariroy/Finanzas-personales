@@ -111,6 +111,8 @@ los días que la marcaste en Rutinas). Cada uno dice si vas en camino o atrasado
 La vista **Notas** guarda apuntes: buscador, filtro por categoría, ficha de cada nota
 y **⇩ exportar**, que descarga las notas que se ven (con el filtro y la búsqueda) en un archivo
 Markdown (`.md`).
+La vista **Personas** es una lista simple: nombre, quién es, cumpleaños (el año es opcional) y contacto. Los
+cumpleaños de los próximos 30 días van arriba. Se guarda en la cuenta con el resto (`people` en `planes_datos`).
 Las notas de la vista Notas, las de cada tarea (el puntito de la card o de la fila) y las de cada
 nodo de Aprender usan el mismo formato y la misma barra para escribir (`planes/notas.js`):
 `# título`, `- lista`, `- [ ] tarea` (se tilda tocándola, y la card muestra cuántas van), `**negrita**`,

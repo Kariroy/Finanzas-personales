@@ -57,6 +57,7 @@
         <button type="button" data-mode="today" role="tab" title="Lista: las tareas del día">☑<span class="lbl"> Lista</span></button>
         <button type="button" data-mode="map" role="tab" title="Mapa de los proyectos">▦<span class="lbl"> Mapa</span></button>
         <button type="button" data-mode="notes" role="tab" title="Notas">✎<span class="lbl"> Notas</span></button>
+        <button type="button" data-mode="people" role="tab" title="Personas">☺<span class="lbl"> Personas</span></button>
         <button type="button" data-mode="aprender" role="tab" title="Aprender">✦<span class="lbl"> Aprender</span></button>
       </div>
       <button class="icon-btn help-btn only-mobile" data-help aria-label="Ayuda y reglas">?</button>
@@ -141,6 +142,15 @@
           <button type="button" class="btn" id="ntEdit">✎ editar</button>
         </div>
         <article class="nt-card" id="ntCard"></article>
+      </div>
+    </section>
+
+    <section class="rt nt" id="people" hidden>
+      <div class="rt-inner">
+        <div class="rt-top"><h2>Personas</h2><span class="nt-count" id="peCount"></span></div>
+        <div class="nt-search"><input type="search" id="peSearch" placeholder="Buscar personas…" autocomplete="off" aria-label="Buscar personas"></div>
+        <div id="peList"></div>
+        <button type="button" class="rt-fab" id="peAdd">+ persona</button>
       </div>
     </section>
 
@@ -293,6 +303,25 @@
     </div>
   </div>
 </div>
+<div class="rt-sheet" id="peSheet" hidden>
+  <div class="rt-box gl-box pe-box" role="dialog" aria-modal="true" aria-labelledby="peEdTitle">
+    <h3 id="peEdTitle">Nueva persona</h3>
+    <div><div class="rt-lbl">Nombre</div><input type="text" id="peName" maxlength="80" autocomplete="off"></div>
+    <div><div class="rt-lbl">Quién es</div><textarea id="peDesc" maxlength="600" placeholder="Ej. Amigo del colegio, trabaja en una imprenta"></textarea></div>
+    <div class="gl-g3">
+      <div><div class="rt-lbl">Cumple: día</div><input type="number" id="peDay" min="1" max="31" step="1" inputmode="numeric"></div>
+      <div><div class="rt-lbl">Mes</div><select id="peMonth"></select></div>
+      <div><div class="rt-lbl">Año (opcional)</div><input type="number" id="peYear" min="1900" step="1" inputmode="numeric"></div>
+    </div>
+    <div><div class="rt-lbl">Contacto (opcional)</div><input type="text" id="peContact" maxlength="120" autocomplete="off" placeholder="Teléfono, Instagram, email…"></div>
+    <div class="rt-err" id="peErr"></div>
+    <div class="rt-btns">
+      <button type="button" class="btn rt-del" id="peDel" hidden>borrar</button>
+      <button type="button" class="btn" id="peCancel">cancelar</button>
+      <button type="button" class="btn primary" id="peSave">guardar</button>
+    </div>
+  </div>
+</div>
 <div class="rt-sheet" id="glSheet" hidden>
   <div class="rt-box gl-box" role="dialog" aria-modal="true" aria-labelledby="glEdTitle">
     <h3 class="gl-edh"><span id="glEdTitle">Nuevo objetivo</span><span class="gl-smart" id="glEdSmart"></span></h3>
@@ -387,6 +416,7 @@
         — un proyecto con todas sus tareas hechas pasa <b>solo</b> a «📦 Terminados», al final del panel (si algo vuelve a quedar pendiente, vuelve solo); <b>↺</b> lo restaura<br>
         — <b>↻ Rutinas</b> = checklist diario: tocá una rutina para marcarla; Semana / Mes para ver tu avance<br>
         — <b>✎ Notas</b> = apuntes: buscalos y filtralos por categoría; «⇩ exportar» descarga las que se ven en un archivo<br>
+        — <b>☺ Personas</b> = quién es cada uno y cuándo cumple; los cumpleaños de los próximos 30 días van arriba<br>
         — <b>⇩ / ⇧</b> (arriba del panel) = exportar / importar programas y proyectos en JSON<br>
         — Ctrl+Z / Ctrl+Y
       </p>
